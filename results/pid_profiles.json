@@ -1,0 +1,12 @@
+{
+  "soft": {
+    "touchdown_speed": 0.4,
+    "descent_gain": 0.6,
+    "max_descent": 7.0
+  },
+  "fuel": {
+    "touchdown_speed": 1.2,
+    "descent_gain": 0.3,
+    "max_descent": 10.0
+  }
+}

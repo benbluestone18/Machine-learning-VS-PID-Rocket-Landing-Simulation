@@ -1,0 +1,7 @@
+# Python 3.11+ required.
+numpy==2.5.5
+matplotlib==3.11.2
+gymnasium==1.4.0
+stable-baselines3==2.9.2
+torch==2.15.0
+pytest==9.2.0

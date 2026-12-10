@@ -1,0 +1,11 @@
+{
+  "autodeskProduct": "Fusion",
+  "type": "script",
+  "author": "Ben",
+  "version": "1.1.1",
+  "description": {
+    "": "Builds the TVC hopper rocket model and exports STEP, STL, a render and vehicle_params.json for the simulation."
+  },
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
