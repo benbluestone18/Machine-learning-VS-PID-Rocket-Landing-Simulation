@@ -241,9 +241,7 @@ python -m pytest -q                # run the tests
 
 ## Tools used
 
-The code was written with the help of Claude (an AI assistant by Anthropic); I directed
-the design, the experiments and the analysis of the results.
-
+The code and calculation's assisted by Claude(Anthropic AI)
 Tools: Python, NumPy, Matplotlib, Gymnasium, Stable-Baselines3 (PyTorch),
 pytest and Autodesk Fusion.
 
