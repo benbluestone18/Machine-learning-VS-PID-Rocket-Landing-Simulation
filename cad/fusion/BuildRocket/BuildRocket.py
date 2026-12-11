@@ -8,7 +8,7 @@ exports everything the simulation needs:
     cad/exports/rocket.step            full assembly (STEP)
     cad/exports/rocket.stl             mesh for quick viewing (GitHub renders STL)
     cad/exports/rocket_iso.png         rendered image for the README
-    cad/exports/vehicle_params.json    mass, centre of mass, pitch inertia,
+    cad/exports/vehicle_params.json    mass, centre of mass, pitch and roll inertia,
                                        gimbal geometry -> read by the simulation
 
 How to run (Fusion):
@@ -386,10 +386,12 @@ def run(context):
         cx, cy, cz = com.x / 100.0, com.y / 100.0, com.z / 100.0  # -> m
         # Moments about the WORLD origin, in kg*cm^2.
         _, ixx, iyy, izz, ixy, iyz, ixz = props.getXYZMomentsOfInertia()
-        # Pitch axis for the 2D sim is Z. Shift to the centre of mass
-        # (parallel-axis theorem) and convert kg*cm^2 -> kg*m^2.
+        # Pitch axis for the 2D sim is Z; the 3D sim also needs X (yaw) and
+        # Y (roll, about the rocket's long axis). Shift each to the centre of
+        # mass (parallel-axis theorem) and convert kg*cm^2 -> kg*m^2.
         izz_com = izz / 1e4 - mass * (cx ** 2 + cy ** 2)
         ixx_com = ixx / 1e4 - mass * (cy ** 2 + cz ** 2)
+        iyy_com = iyy / 1e4 - mass * (cx ** 2 + cz ** 2)
 
         per_component = {}
         for name, comp in components.items():
@@ -412,10 +414,11 @@ def run(context):
             "center_of_mass_m": [round(cx, 5), round(cy, 5), round(cz, 5)],
             "pitch_inertia_about_com_kgm2": round(izz_com, 6),
             "pitch_inertia_about_com_x_kgm2": round(ixx_com, 6),
+            "roll_inertia_about_com_kgm2": round(iyy_com, 6),
             "gimbal_pivot_y_m": p["gimbal_pivot_y"] / 1000.0,
             "pivot_to_com_m": round(cy - p["gimbal_pivot_y"] / 1000.0, 5),
             "gimbal_max_deg": p["gimbal_max_deg"],
-            "gimbal_axes": "2-axis: yaw about X (ring), pitch about Z (engine); sim uses pitch",
+            "gimbal_axes": "2-axis: yaw about X (ring), pitch about Z (engine); 2D sim uses pitch, 3D sim uses both",
             "gimbal_joints_created": gimbal_ok,
             "overall_height_incl_legs_m": round(overall_length_m, 4),
             "vehicle_length_m": round((p["tube_bottom_y"] + p["tube_length"] + p["nose_length"]) / 1000.0, 4),
@@ -452,8 +455,9 @@ def run(context):
         msg = (
             "Rocket built and exported to:\n%s\n\n"
             "Dry mass: %.3f kg\nCentre of mass height: %.3f m\n"
-            "Pitch inertia (about CoM): %.4f kg*m^2\nGimbal pivot -> CoM: %.3f m"
-            % (EXPORT_DIR, mass, cy, izz_com, vehicle["pivot_to_com_m"])
+            "Pitch inertia (about CoM): %.4f kg*m^2\nRoll inertia (about CoM): %.4f kg*m^2\n"
+            "Gimbal pivot -> CoM: %.3f m"
+            % (EXPORT_DIR, mass, cy, izz_com, iyy_com, vehicle["pivot_to_com_m"])
         )
         if gimbal_ok:
             msg += "\nGimbal: 2-axis, +/-%.0f deg (drag the engine to test it)" % p["gimbal_max_deg"]
