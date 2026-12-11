@@ -31,6 +31,7 @@ class Vehicle:
     dry_mass: float            # kg
     dry_com_y: float           # m, height of dry centre of mass above nozzle exit
     dry_pitch_inertia: float   # kg*m^2, about the dry centre of mass
+    dry_roll_inertia: float    # kg*m^2, about the long (body) axis
     gimbal_pivot_y: float      # m, height of the engine pivot above nozzle exit
     gimbal_max: float          # rad, mechanical gimbal limit
     leg_foot_x: float          # m, sideways distance of each foot from the axis
@@ -82,6 +83,16 @@ class Vehicle:
                    + i_fuel + fuel * (y_fuel - y_com) ** 2)
         return m, y_com, inertia
 
+    def roll_inertia(self, fuel):
+        """
+        Inertia about the rocket's long axis (kg*m^2) for a given amount of
+        fuel. Used by the 3D simulation. The fuel column sits on the axis,
+        so no parallel-axis term is needed: a solid cylinder spinning about
+        its own axis has inertia m * r^2 / 2.
+        """
+        fuel = max(fuel, 0.0)
+        return self.dry_roll_inertia + fuel * self.tank_inner_radius ** 2 / 2
+
 
 def load_vehicle(path=CAD_PARAMS_PATH):
     """Build the Vehicle from the CAD export plus the engine/propellant choices."""
@@ -94,6 +105,7 @@ def load_vehicle(path=CAD_PARAMS_PATH):
         dry_mass=cad["dry_mass_kg"],
         dry_com_y=cad["center_of_mass_m"][1],
         dry_pitch_inertia=cad["pitch_inertia_about_com_kgm2"],
+        dry_roll_inertia=cad["roll_inertia_about_com_kgm2"],
         gimbal_pivot_y=cad["gimbal_pivot_y_m"],
         gimbal_max=math.radians(cad["gimbal_max_deg"]),
         leg_foot_x=cad["leg_footprint_radius_m"],

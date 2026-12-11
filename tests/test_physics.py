@@ -39,6 +39,15 @@ def test_fuel_adds_mass_and_moves_com_toward_tank(vehicle):
     assert min(vehicle.dry_com_y, fuel_com) < y < max(vehicle.dry_com_y, fuel_com)
 
 
+def test_roll_inertia_from_cad(vehicle):
+    # A tall, thin rocket is far easier to spin about its long axis than
+    # to tip over, so roll inertia must be much smaller than pitch inertia.
+    assert vehicle.roll_inertia(0.0) == pytest.approx(0.16178, abs=1e-4)
+    assert vehicle.roll_inertia(0.0) < vehicle.mass_properties(0.0)[2] / 5
+    # Fuel adds a little roll inertia.
+    assert vehicle.roll_inertia(3.0) > vehicle.roll_inertia(0.0)
+
+
 def test_fuel_fits_in_tank(vehicle):
     fuel_height = vehicle.propellant_capacity / (
         vehicle.propellant_density * math.pi * vehicle.tank_inner_radius ** 2)
