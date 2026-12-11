@@ -55,3 +55,42 @@ def test_quaternion_stays_unit_length(vehicle):
     for _ in range(500):
         s = p3.rk4_step(s, 0.01, vehicle, 200.0, 0.05, -0.04, NO_WIND)
     assert np.linalg.norm(s[p3.QUAT]) == pytest.approx(1.0, abs=1e-12)
+
+
+# ---------------------------------------------------------- Simulation3D
+def test_simulation_matches_2d_simulation_in_the_plane(vehicle):
+    # Same commands, hardware limits and lag: a whole flight segment in
+    # the X-Y plane must track the tested 2D simulation step for step.
+    # (Tiny rounding differences build up over 300 steps, hence 1e-6 m.)
+    sim2 = physics.Simulation(vehicle, [0.0, 30.0, 1.0, -4.0, 0.05, 0.0, 3.0])
+    sim3 = p3.Simulation3D(vehicle, p3.initial_state(
+        [0.0, 30.0, 0.0], [1.0, -4.0, 0.0],
+        rot.from_axis_angle([0, 0, 1], 0.05)))
+    for i in range(300):
+        throttle, gimbal = 0.8, 0.1 * math.sin(i / 20)
+        sim2.step(throttle, gimbal, wind_x=2.0)
+        sim3.step(throttle, [0.0, gimbal], wind=[2.0, 0.0, 0.0])
+    assert sim3.state[p3.X] == pytest.approx(sim2.state[physics.X], abs=1e-6)
+    assert sim3.state[p3.Y] == pytest.approx(sim2.state[physics.Y], abs=1e-6)
+    assert sim3.tilt() == pytest.approx(abs(sim2.state[physics.THETA]), abs=1e-6)
+    assert sim3.state[p3.Z] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_each_hinge_obeys_its_speed_limit(vehicle):
+    sim = p3.Simulation3D(vehicle, p3.initial_state([0, 50, 0]))
+    sim.step(0.5, [1.0, -1.0])   # ask for far more than the hardware can do
+    max_move = vehicle.gimbal_rate * sim.dt
+    assert np.allclose(sim.gimbal, [max_move, -max_move])
+    for _ in range(200):
+        sim.step(0.5, [1.0, -1.0])
+    assert np.allclose(sim.gimbal, [vehicle.gimbal_max, -vehicle.gimbal_max])
+
+
+def test_four_feet_around_the_rocket(vehicle):
+    sim = p3.Simulation3D(vehicle, p3.initial_state([0, 5, 0]))
+    feet = np.array(sim.foot_positions())
+    assert np.allclose(feet[:, 1], feet[0, 1])  # upright: all at one height
+    assert np.allclose(np.hypot(feet[:, 0], feet[:, 2]), vehicle.leg_foot_x)
+    assert not sim.touched_down()
+    sim.state[p3.Y] = 0.0          # lower the rocket into the ground
+    assert sim.touched_down()

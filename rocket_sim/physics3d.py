@@ -126,3 +126,65 @@ def initial_state(position, velocity=(0, 0, 0), q=None, omega=(0, 0, 0), fuel=3.
     """Build a 14-number state vector from readable pieces."""
     q = rot.identity() if q is None else q
     return np.concatenate((position, velocity, q, omega, [fuel])).astype(float)
+
+
+class Simulation3D:
+    """
+    One 3D landing attempt: the rocket's state plus the engine hardware
+    (two gimbal hinges and the throttle), stepped forward in time.
+    Works the same way as the 2D Simulation class.
+    """
+
+    LEG_ANGLES = np.radians([0.0, 90.0, 180.0, 270.0])  # 4 legs, as in the CAD
+
+    def __init__(self, vehicle, state, dt=0.01, thrust_scale=1.0):
+        self.vehicle = vehicle
+        self.state = np.array(state, dtype=float)
+        self.dt = dt
+        self.time = 0.0
+        self.gimbal = np.zeros(2)   # actual hinge angles [ring (X), engine (Z)], rad
+        self.throttle_cmd = vehicle.min_throttle
+        self.throttle = vehicle.min_throttle
+        self.thrust = 0.0
+        self.thrust_scale = thrust_scale  # hidden engine error, as in 2D
+
+    def apply_limits(self, throttle_cmd, gimbal_cmd):
+        """
+        Clip commands to what the hardware can do, then move it toward them.
+        Each hinge has its own +/-8 degree stop and its own speed limit,
+        like the two separate joints in the CAD.
+        """
+        v = self.vehicle
+        self.throttle_cmd = float(np.clip(throttle_cmd, v.min_throttle, 1.0))
+        self.throttle += (self.throttle_cmd - self.throttle) * min(self.dt / v.throttle_lag, 1.0)
+        target = np.clip(np.asarray(gimbal_cmd, dtype=float), -v.gimbal_max, v.gimbal_max)
+        max_move = v.gimbal_rate * self.dt
+        self.gimbal += np.clip(target - self.gimbal, -max_move, max_move)
+
+    def step(self, throttle_cmd, gimbal_cmd, wind=(0.0, 0.0, 0.0)):
+        """Advance one time step (dt). gimbal_cmd is [ring angle, engine angle]."""
+        self.apply_limits(throttle_cmd, gimbal_cmd)
+        self.thrust = self.throttle * self.vehicle.max_thrust * self.thrust_scale
+        self.state = rk4_step(self.state, self.dt, self.vehicle, self.thrust,
+                              self.gimbal[0], self.gimbal[1],
+                              np.asarray(wind, dtype=float))
+        self.time += self.dt
+
+    def tilt(self):
+        """Angle between the rocket's long axis and straight up (rad)."""
+        return rot.tilt(self.state[QUAT])
+
+    def foot_positions(self):
+        """World (x, y, z) of the four landing-leg feet."""
+        v = self.vehicle
+        _, com_y, _ = v.mass_properties(self.state[FUEL])
+        down = v.leg_foot_y - com_y  # foot height measured from the CoM
+        q = self.state[QUAT]
+        com = self.state[POS]
+        return [com + rot.rotate(q, [v.leg_foot_x * np.cos(a), down,
+                                     v.leg_foot_x * np.sin(a)])
+                for a in self.LEG_ANGLES]
+
+    def touched_down(self):
+        """True once any foot reaches the ground (y = 0)."""
+        return min(p[1] for p in self.foot_positions()) <= 0.0
