@@ -1,6 +1,6 @@
 # Self-Landing Rocket: Thrust Vector Control with PID and Reinforcement Learning
 
-[![tests](https://github.com/benbluestone18/Rocket-landing-project./actions/workflows/tests.yml/badge.svg)](https://github.com/benbluestone18/Rocket-landing-project./actions/workflows/tests.yml)
+[![tests](https://github.com/benbluestone18/Rocket-landing-project/actions/workflows/tests.yml/badge.svg)](https://github.com/benbluestone18/Rocket-landing-project/actions/workflows/tests.yml)
 
 A simulated rocket that lands itself upright on a pad by steering its engine.
 The vehicle is designed in Autodesk Fusion, and its mass properties drive a
@@ -206,8 +206,8 @@ retrain needs to be tested again across the full range of conditions.
 Requires **Python 3.11 or newer**.
 
 ```bash
-git clone https://github.com/benbluestone18/Rocket-landing-project..git
-cd Rocket-landing-project.
+git clone https://github.com/benbluestone18/Rocket-landing-project.git
+cd Rocket-landing-project
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
