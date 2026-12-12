@@ -58,4 +58,10 @@ def test_pid_lands_a_calm_standard_scenario(vehicle):
     sc = make_scenario_3d(1, vehicle, disturbances=False)
     outcome, log = fly_3d(PIDController3D(vehicle, dt=0.05), sc, vehicle, record=True)
     assert outcome.success, outcome.reason
-    assert len(log) > 0
+    a = log.arrays()
+    n = len(a["time"])
+    assert n > 0
+    assert a["state"].shape == (n, 14)
+    assert a["gimbal"].shape == (n, 2)
+    assert a["wind"].shape == (n, 3)
+    assert np.all(np.diff(a["time"]) > 0)
