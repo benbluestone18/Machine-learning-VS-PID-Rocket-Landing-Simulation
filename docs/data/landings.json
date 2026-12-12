@@ -1,0 +1,44 @@
+{
+  "pilots": {
+    "pid": "PID controller",
+    "ai": "AI pilot (30% hard practice)"
+  },
+  "landings": [
+    {
+      "id": "standard-both-land",
+      "seed": 10000,
+      "tier": "standard",
+      "label": "Standard: PID lands, AI lands",
+      "file": "landing-standard-both-land.json"
+    },
+    {
+      "id": "hard-both-land",
+      "seed": 10000,
+      "tier": "hard",
+      "label": "Hard: PID lands, AI lands",
+      "file": "landing-hard-both-land.json"
+    },
+    {
+      "id": "hard-pid-only",
+      "seed": 10004,
+      "tier": "hard",
+      "label": "Hard: PID lands, AI tipped over",
+      "file": "landing-hard-pid-only.json"
+    },
+    {
+      "id": "hard-ai-only",
+      "seed": 10022,
+      "tier": "hard",
+      "label": "Hard: PID tipped over, AI lands",
+      "file": "landing-hard-ai-only.json"
+    },
+    {
+      "id": "hard-both-fail",
+      "seed": 10001,
+      "tier": "hard",
+      "label": "Hard: PID tipped over, AI missed the pad",
+      "file": "landing-hard-both-fail.json"
+    }
+  ],
+  "descent": "landing-descent.json"
+}

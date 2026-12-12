@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teaching a rocket to land itself | Ben Bluestone</title>
+  <meta name="description" content="A rocket designed in Fusion, a physics simulation built around it, and two pilots tested on the same landings: a PID controller and a reinforcement-learning pilot.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#watch">Skip to the landings</a>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="topbar-name" href="#top">Ben Bluestone</a>
+      <nav aria-label="Sections">
+        <a href="#question">Story</a>
+        <a href="#watch">Watch</a>
+        <a href="#results">Results</a>
+        <a href="https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="story">
+      <div class="story-text">
+        <section class="poster hero" id="hero" data-at="0">
+          <h1><span class="hero-name">Ben Bluestone</span><span class="hero-title">Teaching a rocket to land itself</span></h1>
+          <p class="lede">I designed a rocket in Fusion, built a physics simulation around it, and tested two pilots on the same landings: a classic PID controller and a machine-learning pilot that taught itself by trial and error.</p>
+          <a class="button" href="#watch">Watch the 3D landings</a>
+        </section>
+
+        <section class="poster" id="question" data-at="0.33" aria-labelledby="question-h">
+          <h2 id="question-h">Can a pilot that learns beat one that follows rules?</h2>
+          <p>A PID controller follows a formula an engineer wrote and tuned. A reinforcement-learning pilot is never told how to land. It is only scored on how well it did, and it figures out the rest on its own. I wanted to know which one lands a rocket better, and which can adapt to changes and new environments most successfully.</p>
+        </section>
+
+        <section class="poster" id="rocket" data-at="0.66" aria-labelledby="rocket-h">
+          <h2 id="rocket-h">One design, from CAD to simulation</h2>
+          <p>The rocket is a 1.68&nbsp;m test vehicle with a gimbaled engine that tilts up to 8° in two directions. I modelled it in Fusion, and a script exports its mass, centre of mass and inertia straight into the simulation, so the physics flies the exact rocket in the drawing.</p>
+          <dl class="specs">
+            <div><dt>Dry mass</dt><dd>9.10 kg</dd></div>
+            <div><dt>Height with legs</dt><dd>1.78 m</dd></div>
+            <div><dt>Pitch inertia</dt><dd>1.765 kg·m²</dd></div>
+            <div><dt>Roll inertia</dt><dd>0.162 kg·m²</dd></div>
+            <div><dt>Gimbal limit</dt><dd>±8° on two axes</dd></div>
+          </dl>
+        </section>
+
+        <section class="poster" id="pilots" data-at="1" aria-labelledby="pilots-h">
+          <h2 id="pilots-h">Two pilots</h2>
+          <div class="pilots">
+            <div class="pilot pilot-pid">
+              <h3>PID controller</h3>
+              <p>Measures how far the rocket is from where it should be, and corrects in proportion: more error, more correction. Three loops stacked together handle height, sideways drift and tilt. Every decision can be traced back to a formula.</p>
+            </div>
+            <div class="pilot pilot-ai">
+              <h3>AI pilot (PPO)</h3>
+              <p>A small neural network that started out knowing nothing. Over 3&nbsp;million practice steps it was rewarded for landing softly on the pad and saving fuel, and it slowly learned which moves earned points. Nobody wrote its strategy, which also means nobody can fully explain it.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="stage" id="stage" aria-hidden="true">
+        <canvas id="stage-canvas"></canvas>
+        <div class="readout" id="stage-readout">
+          <span><b id="ro-height">0.0</b> m height</span>
+          <span><b id="ro-speed">0.0</b> m/s falling</span>
+          <span><b id="ro-tilt">0.0</b>° tilt</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="watch" id="watch" aria-labelledby="watch-h">
+      <div class="wrap">
+        <h2 id="watch-h">Same rocket. Same wind. Two pilots.</h2>
+        <p>Pick a landing below. Both pilots start from exactly the same position, in the same wind, so any difference you see comes from the pilot.</p>
+        <div id="viewer">
+          <div class="fallback">
+            <figure>
+              <img src="data/pid3d_landing.gif" alt="3D PID controller landing the demo scenario." loading="lazy" width="1000" height="560">
+              <figcaption><span class="key key-pid"></span>PID controller</figcaption>
+            </figure>
+            <figure>
+              <img src="data/ml_mixed3d_landing.gif" alt="AI pilot (30% hard practice) landing the same demo scenario." loading="lazy" width="1000" height="560">
+              <figcaption><span class="key key-ai"></span>AI pilot (30% hard practice)</figcaption>
+            </figure>
+            <p class="note">These are recordings of the same landing. The interactive 3D view needs a browser with WebGL.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="results wrap" id="results" aria-labelledby="results-h">
+      <h2 id="results-h">200 landings each, judged by the same rules</h2>
+      <p>A landing counts only if the rocket touches down slower than 2&nbsp;m/s, slides less than 1&nbsp;m/s sideways, tilts less than 5° and stops within 2&nbsp;m of the pad centre.</p>
+      <div class="table-scroll">
+        <table>
+          <caption>3D results: every controller flew the same 200 seeded landings per tier, with wind, gusts, sensor noise and engine thrust error.</caption>
+          <thead>
+            <tr><th scope="col">Tier</th><th scope="col">Controller</th><th scope="col" class="num">Landed</th><th scope="col" class="num">Touchdown speed (m/s)</th><th scope="col" class="num">Miss distance (m)</th><th scope="col" class="num">Fuel used (kg)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Standard</td><td class="c-pid">PID</td><td class="num">200 / 200</td><td class="num">0.63</td><td class="num">0.46</td><td class="num">0.68</td></tr>
+            <tr><td>Standard</td><td class="c-ai">AI, standard practice</td><td class="num">196 / 200</td><td class="num">1.21</td><td class="num">0.65</td><td class="num">0.52</td></tr>
+            <tr><td>Standard</td><td class="c-ai">AI, 30% hard practice</td><td class="num">200 / 200</td><td class="num">1.11</td><td class="num">0.65</td><td class="num">0.58</td></tr>
+            <tr class="tier-start"><td>Hard</td><td class="c-pid">PID</td><td class="num">149 / 200</td><td class="num">0.69</td><td class="num">1.00</td><td class="num">0.80</td></tr>
+            <tr><td>Hard</td><td class="c-ai">AI, standard practice</td><td class="num">112 / 200</td><td class="num">1.17</td><td class="num">2.02</td><td class="num">0.61</td></tr>
+            <tr><td>Hard</td><td class="c-ai">AI, 30% hard practice</td><td class="num">141 / 200</td><td class="num">1.08</td><td class="num">1.55</td><td class="num">0.67</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The PID controller landed all 200 standard landings and 149 of 200 hard ones. The AI pilot that practised on some hard landings came close on hard landings, 141 of 200, used less fuel, and touched down harder.</p>
+      <a class="button" href="https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation/blob/main/docs/report.md" target="_blank" rel="noopener">Read the full report</a>
+    </section>
+
+    <section class="learned wrap" id="learned" aria-labelledby="learned-h">
+      <h2 id="learned-h">My hypothesis was wrong, and that was the most useful part.</h2>
+      <p>I expected the AI pilot to adapt better, because it finds its own path to whatever goal you give it. When I changed the goal to softer landings in my 2D tests, the retuned PID controller matched or beat it in minutes, while the retrained AI's success on hard landings fell from 74% to 52.5%. The AI also surprised me: at one point it learned to hover until it ran out of fuel, because that scored better than risking a crash. It showed me how literally a machine follows the goal you give it.</p>
+      <p>I still think machine learning will win on problems where humans only know the end goal and not the path. For a problem we already understand well, like this one, a simple controller can be faster, cheaper and easier to trust.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>Code, data and the full report are on <a href="https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation" target="_blank" rel="noopener">GitHub</a>. The code was written with the help of Claude, an AI assistant by Anthropic; I directed the design, the experiments and the analysis of the results.</p>
+    </div>
+  </footer>
+</body>
+</html>
