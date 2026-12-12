@@ -22,7 +22,8 @@ Usage:
     python scripts/export_web_landings.py
 
 Writes docs/data/landings.json (the menu), one docs/data/landing-<id>.json
-per landing, and copies the rocket model to docs/data/rocket.stl.
+per landing, and copies the rocket model and the two 3D landing GIFs (shown
+when a browser can't run 3D) into docs/data/.
 """
 
 import csv
@@ -72,13 +73,16 @@ def matches(published, outcome):
     return published["success"] == str(bool(outcome.success)) and published["reason"] == outcome.reason
 
 
-def frames(log):
+def frames(log, vehicle):
     """Downsample a flight log to 20 Hz, always keeping the final moment."""
     a = log.arrays()
     idx = list(range(0, len(a["time"]), FRAME_EVERY))
     if idx[-1] != len(a["time"]) - 1:
         idx.append(len(a["time"]) - 1)
     s = a["state"][idx]
+    # The position is the centre of mass, which moves up the rocket as fuel
+    # burns; the page needs its height above the nozzle to place the model.
+    com_y = [vehicle.mass_properties(fuel)[1] for fuel in s[:, FUEL]]
 
     def r(x, d=3):
         return np.round(x, d).tolist()
@@ -91,6 +95,7 @@ def frames(log):
         "gimbal": r(np.degrees(a["gimbal"][idx]), 2),  # both hinge angles, degrees
         "throttle": r(a["throttle"][idx]),
         "fuel": r(s[:, FUEL]),      # kilograms left
+        "com_y": r(com_y),          # centre of mass above the nozzle exit, metres
     }
 
 
@@ -128,7 +133,7 @@ def main():
     # The scroll descent: the PID flying the GIF's demo landing.
     outcome, log = fly_3d(pilots["pid"], make_scenario_3d(DEMO_SEED, vehicle), vehicle, record=True)
     descent = {"id": "descent", "seed": DEMO_SEED, "tier": "standard",
-               "pid": {"outcome": outcome_dict(outcome), **frames(log)}}
+               "pid": {"outcome": outcome_dict(outcome), **frames(log, vehicle)}}
     (OUT / "landing-descent.json").write_text(json.dumps(descent, separators=(",", ":")))
     print(f"descent            seed {DEMO_SEED:5d}  PID {outcome.reason}")
 
@@ -151,7 +156,7 @@ def main():
         label = describe(tier, flown["pid"][0], flown["ai"][0])
         entry = {"id": kind, "seed": seed, "tier": tier, "label": label}
         for key, (outcome, log) in flown.items():
-            entry[key] = {"outcome": outcome_dict(outcome), **frames(log)}
+            entry[key] = {"outcome": outcome_dict(outcome), **frames(log, vehicle)}
         (OUT / f"landing-{kind}.json").write_text(json.dumps(entry, separators=(",", ":")))
         menu.append({"id": kind, "seed": seed, "tier": tier, "label": label,
                      "file": f"landing-{kind}.json"})
@@ -161,7 +166,9 @@ def main():
         {"pilots": {"pid": "PID controller", "ai": "AI pilot (30% hard practice)"},
          "landings": menu, "descent": "landing-descent.json"}, indent=2) + "\n")
     shutil.copyfile(ROOT / "cad" / "exports" / "rocket.stl", OUT / "rocket.stl")
-    print(f"Wrote {len(menu) + 1} landings and rocket.stl to {OUT.relative_to(ROOT)}/")
+    for gif in ("pid3d_landing.gif", "ml_mixed3d_landing.gif"):
+        shutil.copyfile(ROOT / "results" / gif, OUT / gif)
+    print(f"Wrote {len(menu) + 1} landings, rocket.stl and the GIFs to {OUT.relative_to(ROOT)}/")
 
 
 if __name__ == "__main__":

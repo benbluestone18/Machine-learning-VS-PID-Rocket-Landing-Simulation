@@ -22,12 +22,15 @@ def flight():
 
 def test_frames_are_20_per_second_and_keep_touchdown(flight):
     outcome, log = flight
-    f = export.frames(log)
+    vehicle = load_vehicle()
+    f = export.frames(log, vehicle)
     assert f["t"][1] - f["t"][0] == pytest.approx(0.05)
     assert f["t"][-1] == pytest.approx(round(outcome.flight_time, 2))  # the final moment is kept
     n = len(f["t"])
-    assert all(len(f[k]) == n for k in ("pos", "vel", "quat", "gimbal", "throttle", "fuel"))
+    assert all(len(f[k]) == n for k in ("pos", "vel", "quat", "gimbal", "throttle", "fuel", "com_y"))
     assert len(f["quat"][0]) == 4 and len(f["gimbal"][0]) == 2
+    # The centre-of-mass height follows the fuel left, as the vehicle model says.
+    assert f["com_y"][-1] == pytest.approx(vehicle.mass_properties(f["fuel"][-1])[1], abs=2e-3)
 
 
 def test_matches_compares_result_and_reason(flight):
