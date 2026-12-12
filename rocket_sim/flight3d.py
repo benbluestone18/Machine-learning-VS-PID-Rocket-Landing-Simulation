@@ -35,6 +35,11 @@ def _outcome(sim, fuel_start, success, reason):
     )
 
 
+def failed_outcome_3d(sim, fuel_start, reason):
+    """The outcome of a flight that ended without a successful touchdown."""
+    return _outcome(sim, fuel_start, False, reason)
+
+
 def judge_touchdown_3d(sim, fuel_start):
     """Grade a touchdown against every limit; report the first failure found."""
     o = _outcome(sim, fuel_start, True, "landed")
@@ -85,4 +90,4 @@ def fly_3d(controller, scenario, vehicle, record=False):
             return judge_touchdown_3d(sim, fuel_start), log
         reason = in_flight_failure_3d(sim, scenario.start_state[Y])
         if reason:
-            return _outcome(sim, fuel_start, False, reason), log
+            return failed_outcome_3d(sim, fuel_start, reason), log
