@@ -7,7 +7,8 @@
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (id) => document.getElementById(id);
 
-// Top bar: hidden over the hero, shown after it; the current section is marked.
+// Top bar: just the links over the hero; the name and background after it.
+// The current section is marked.
 const topbar = $("topbar");
 new IntersectionObserver(([e]) => topbar.classList.toggle("shown", !e.isIntersecting))
   .observe($("hero"));
