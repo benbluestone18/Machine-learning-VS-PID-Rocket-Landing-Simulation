@@ -13,6 +13,10 @@ on:
         description: "Training steps per model"
         default: "3000000"
         required: true
+      seed:
+        description: "Random seed for training (0 = the first published run)"
+        default: "0"
+        required: true
 
 permissions:
   contents: read
@@ -48,6 +52,7 @@ jobs:
           --steps ${{ inputs.steps }}
           --hard-fraction ${{ matrix.hard_fraction }}
           --out ${{ matrix.out }}
+          --seed ${{ inputs.seed }}
       - uses: actions/upload-artifact@v4
         with:
           name: model-${{ matrix.out }}
@@ -79,7 +84,7 @@ jobs:
         run: python scripts/evaluate3d.py
       - uses: actions/upload-artifact@v4
         with:
-          name: 3d-results
+          name: 3d-results-seed-${{ inputs.seed }}
           path: |
             models/ppo_lander3d.zip
             models/ppo_lander3d_mixed.zip
