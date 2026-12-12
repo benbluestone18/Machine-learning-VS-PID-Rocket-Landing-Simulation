@@ -137,13 +137,19 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--s6);
 }
+.has-3d .hero-name { font-size: clamp(3.11rem, 6.4vw, 6.2rem); }
 .has-3d .poster { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
 .has-3d .stage {
   display: block;
   position: sticky; top: 0;
   height: 100vh;
 }
-.has-3d #stage-canvas { width: 100%; height: 100%; display: block; }
+.has-3d #stage-canvas {
+  width: 100%; height: 100%; display: block;
+  /* Soften the canvas edges into the page so the ground has no hard box. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent);
+}
 .readout {
   position: absolute; left: 0; bottom: var(--s6);
   display: flex; flex-direction: column; gap: var(--s1);
@@ -202,5 +208,10 @@ th { font-size: var(--t-small); color: var(--slate); font-weight: 600; vertical-
   .has-3d .stage { order: -1; }
   .has-3d .stage { position: sticky; top: 0; height: 45vh; z-index: 1; background: var(--concrete); }
   .has-3d .poster { min-height: 70vh; }
+  .has-3d .hero { padding-top: var(--s4); }
+  .has-3d #stage-canvas {
+    -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+    mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  }
   .readout { bottom: var(--s2); flex-direction: row; gap: var(--s3); }
 }
