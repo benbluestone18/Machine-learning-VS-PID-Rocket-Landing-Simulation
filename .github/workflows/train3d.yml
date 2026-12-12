@@ -1,0 +1,88 @@
+# Trains the two 3D machine-learning controllers on GitHub's servers, then
+# tests them against the 3D PID on the same 200 landings per tier.
+#
+# Start it by hand: Actions tab -> "Train 3D AI" -> Run workflow.
+# It only produces files. It never commits or pushes anything: download the
+# "3d-results" artifact from the run page and commit what you want to keep.
+name: Train 3D AI
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Training steps per model"
+        default: "3000000"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    name: Train (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: standard practice
+            out: ppo_lander3d
+            hard_fraction: "0.0"
+          - name: 30% hard practice
+            out: ppo_lander3d_mixed
+            hard_fraction: "0.3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies (CPU-only PyTorch)
+        run: |
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Train
+        run: >
+          python scripts/train_rl3d.py
+          --steps ${{ inputs.steps }}
+          --hard-fraction ${{ matrix.hard_fraction }}
+          --out ${{ matrix.out }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: model-${{ matrix.out }}
+          path: |
+            models/${{ matrix.out }}.zip
+            models/checkpoints/${{ matrix.out }}_*.zip
+
+  evaluate:
+    name: Test against the 3D PID
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies (CPU-only PyTorch)
+        run: |
+          pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: model-*
+          path: models
+          merge-multiple: true
+      - name: Evaluate on 200 landings per tier
+        run: python scripts/evaluate3d.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 3d-results
+          path: |
+            models/ppo_lander3d.zip
+            models/ppo_lander3d_mixed.zip
+            models/checkpoints/
+            results/comparison3d.csv
+            results/comparison3d.md
