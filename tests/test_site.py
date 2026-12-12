@@ -32,3 +32,20 @@ def test_site_table_matches_published_results():
     published = published_rows()
     assert len(published) == 6
     assert site_rows() == published
+
+
+def test_viewer_landings_match_published_results():
+    import csv
+    import json
+    data = ROOT / "docs" / "data"
+    published = {(r["controller"], r["tier"], int(r["seed"])): r
+                 for r in csv.DictReader((ROOT / "results" / "comparison3d.csv").open())}
+    index = json.loads((data / "landings.json").read_text())
+    assert len(index["landings"]) == 5
+    for entry in index["landings"]:
+        landing = json.loads((data / entry["file"]).read_text())
+        for pilot, controller in (("pid", "PID 3D"), ("ai", "ML 3D, 30% hard practice")):
+            row = published[(controller, entry["tier"], entry["seed"])]
+            outcome = landing[pilot]["outcome"]
+            assert outcome["landed"] == (row["success"] == "True"), (entry["id"], pilot)
+            assert outcome["reason"] == row["reason"], (entry["id"], pilot)

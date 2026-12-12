@@ -1,6 +1,8 @@
-// The scroll descent: your Fusion rocket replays a real recorded PID landing
-// as you scroll from the hero down to the viewer. Scroll position picks the
-// moment in the recording; nothing here simulates or grades anything.
+// The project page's 3D parts, both replaying real recorded landings:
+//  - the scroll descent: your Fusion rocket comes down as you scroll the story;
+//  - the viewer: PID and the AI pilot side by side on the same landing.
+// Nothing here simulates or grades anything; every number comes from the
+// recordings that scripts/export_web_landings.py made with the Python simulation.
 
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (id) => document.getElementById(id);
@@ -29,40 +31,31 @@ function webglAvailable() {
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
+const getJSON = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(url); return r.json(); });
 
-async function startDescent() {
-  if (!webglAvailable()) return;
-  let THREE, STLLoader;
-  try {
-    THREE = await import("three");
-    ({ STLLoader } = await import("three/addons/loaders/STLLoader.js"));
-  } catch { return; } // the 3D library couldn't load: keep the plain layout
+// Load three.js and the rocket model once; both 3D parts share them.
+let kitPromise;
+function loadKit() {
+  kitPromise ??= (async () => {
+    const THREE = await import("three");
+    const { STLLoader } = await import("three/addons/loaders/STLLoader.js");
+    const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
+    const geometry = await new STLLoader().loadAsync("data/rocket.stl");
+    geometry.computeVertexNormals();
+    return { THREE, OrbitControls, geometry };
+  })();
+  return kitPromise;
+}
 
-  const [flight, geometry] = await Promise.all([
-    fetch("data/landing-descent.json").then((r) => r.json()),
-    new STLLoader().loadAsync("data/rocket.stl"),
-  ]).catch(() => [null, null]);
-  if (!flight) return;
-  const f = flight.pid;
-  const last = f.t.length - 1;
-
-  document.documentElement.classList.add("has-3d");
-  const canvas = $("stage-canvas");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-
+// Ground, light and the landing pad (2 m radius: the "within 2 m" landing rule).
+function buildScene({ THREE }, groundRadius) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xedeff0, 18, 42);
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
-
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9c0c6, 1.6));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
   sun.position.set(4, 10, 6);
   scene.add(sun);
-
-  // Ground and the landing pad (2 m radius: the "within 2 m" landing rule).
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 64),
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(groundRadius, 64),
     new THREE.MeshLambertMaterial({ color: 0xd5dadf }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
@@ -75,18 +68,19 @@ async function startDescent() {
     bar.rotation.set(-Math.PI / 2, 0, r); bar.position.y = 0.003;
     scene.add(bar);
   }
+  return scene;
+}
 
-  // The rocket: Fusion's STL is in millimetres with its origin at the nozzle
-  // exit. The group sits at the recorded centre of mass, so the mesh is
-  // shifted down by the centre of mass's height above the nozzle.
-  geometry.computeVertexNormals();
-  const rocket = new THREE.Group();
+// The rocket: Fusion's STL is in millimetres with its origin at the nozzle exit.
+// The group sits at the recorded centre of mass, so the mesh is shifted down by
+// the centre of mass's height above the nozzle. The flame points opposite the
+// thrust, which tilts with both gimbal hinges.
+function buildRocket({ THREE, geometry }) {
+  const group = new THREE.Group();
   const body = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
     color: 0xa7afb6, metalness: 0.35, roughness: 0.45 }));
   body.scale.setScalar(0.001);
-  rocket.add(body);
-
-  // Flame: points opposite the thrust, which tilts with both gimbal hinges.
+  group.add(body);
   const flame = new THREE.Group();
   const cone = (r, len, color, opacity) => {
     const g = new THREE.ConeGeometry(r, len, 24, 1, true);
@@ -97,32 +91,68 @@ async function startDescent() {
   const outer = cone(0.045, 1, 0xf29b38, 0.75);
   const inner = cone(0.025, 0.6, 0xffe2a8, 0.95);
   flame.add(outer, inner);
-  rocket.add(flame);
-  scene.add(rocket);
+  group.add(flame);
+
+  function pose(s, flameScale = 1) {
+    group.position.set(...s.pos);
+    group.quaternion.copy(s.quat);
+    body.position.y = -s.comY;
+    flame.position.y = -s.comY - 0.01;
+    const [gx, gz] = s.gimbal.map((d) => (d * Math.PI) / 180);
+    flame.rotation.set(gx, 0, gz, "ZXY");
+    const len = (0.35 + 0.9 * s.throttle) * flameScale;
+    flame.visible = len > 0.02;
+    outer.scale.set(1, len, 1); inner.scale.set(1, len, 1);
+  }
+  return { group, pose };
+}
+
+// Reads one recording at any time, blending between its 20-per-second frames.
+function sampler({ THREE }, f) {
+  const last = f.t.length - 1;
+  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
+  function sample(time) {
+    let i = 0;
+    while (i < last - 1 && f.t[i + 1] < time) i++;
+    const a = clamp((time - f.t[i]) / (f.t[i + 1] - f.t[i]));
+    const mix = (k) => f[k][i].map((v, j) => lerp(v, f[k][i + 1][j], a));
+    const [w, x, y, z] = f.quat[i], [w2, x2, y2, z2] = f.quat[i + 1];
+    q.set(x, y, z, w).slerp(q2.set(x2, y2, z2, w2), a);
+    const s = {
+      pos: mix("pos"), vel: mix("vel"), gimbal: mix("gimbal"),
+      throttle: lerp(f.throttle[i], f.throttle[i + 1], a),
+      comY: lerp(f.com_y[i], f.com_y[i + 1], a), quat: q,
+    };
+    s.feet = s.pos[1] - s.comY - 0.1;
+    s.tilt = (up.angleTo(axis.set(0, 1, 0).applyQuaternion(q)) * 180) / Math.PI;
+    return s;
+  }
+  return { sample, end: f.t[last] };
+}
+
+/* ---------- The scroll descent ---------- */
+
+async function startDescent(kit, descentFile) {
+  const { THREE } = kit;
+  const flight = await getJSON(`data/${descentFile}`);
+  const { sample, end } = sampler(kit, flight.pid);
+
+  document.documentElement.classList.add("has-3d");
+  const canvas = $("stage-canvas");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = buildScene(kit, 40);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+  const rocket = buildRocket(kit);
+  scene.add(rocket.group);
 
   // Touchdown dust: a soft ring that spreads after the legs meet the pad.
   const dust = new THREE.Mesh(new THREE.RingGeometry(0.3, 1.0, 64),
     new THREE.MeshBasicMaterial({ color: 0xbfc6cc, transparent: true, opacity: 0, depthWrite: false }));
   dust.rotation.x = -Math.PI / 2; dust.position.y = 0.01;
   scene.add(dust);
-
-  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0), tmp = new THREE.Vector3();
-  const quat = (i) => { const [w, x, y, z] = f.quat[i]; return q.set(x, y, z, w); };
-
-  function sample(time) {
-    let i = 0;
-    while (i < last - 1 && f.t[i + 1] < time) i++;
-    const a = clamp((time - f.t[i]) / (f.t[i + 1] - f.t[i]));
-    const mix = (k) => f[k][i].map((v, j) => lerp(v, f[k][i + 1][j], a));
-    const [w, x, y, z] = f.quat[i + 1];
-    quat(i).slerp(q2.set(x, y, z, w), a);
-    return {
-      pos: mix("pos"), vel: mix("vel"), gimbal: mix("gimbal"),
-      throttle: lerp(f.throttle[i], f.throttle[i + 1], a),
-      comY: lerp(f.com_y[i], f.com_y[i + 1], a), quat: q.clone(),
-    };
-  }
 
   const story = document.querySelector(".story");
   const posters = [...document.querySelectorAll(".poster")];
@@ -143,18 +173,9 @@ async function startDescent() {
 
   function render() {
     const p = progress();
-    const s = sample(f.t[last] * clamp(p / LAND_AT));
+    const s = sample(end * clamp(p / LAND_AT));
     const after = smooth(LAND_AT, 1, p);
-
-    rocket.position.set(...s.pos);
-    rocket.quaternion.copy(s.quat);
-    body.position.y = -s.comY;
-    flame.position.y = -s.comY - 0.01;
-    const [gx, gz] = s.gimbal.map((d) => (d * Math.PI) / 180);
-    flame.rotation.set(gx, 0, gz, "ZXY");
-    const len = (0.35 + 0.9 * s.throttle) * (1 - after);
-    flame.visible = len > 0.02;
-    outer.scale.set(1, len, 1); inner.scale.set(1, len, 1);
+    rocket.pose(s, 1 - after);
 
     dust.position.x = s.pos[0]; dust.position.z = s.pos[2];
     dust.scale.setScalar(1 + after * 1.6);
@@ -162,9 +183,8 @@ async function startDescent() {
 
     // Camera: frames the whole rocket, nose to flame. Near the ground the
     // frame stretches down to the pad, so the pad rises into view.
-    const h = s.pos[1];
-    const nozzle = h - s.comY;
-    const near = smooth(7, 2, h);
+    const nozzle = s.pos[1] - s.comY;
+    const near = smooth(7, 2, s.pos[1]);
     const hi = nozzle + 1.68 + 0.3;
     const lo = lerp(nozzle - 1.0, -0.4, near);
     const centre = (hi + lo) / 2;
@@ -172,11 +192,9 @@ async function startDescent() {
     camera.position.set(s.pos[0] + dist * 0.62, centre + dist * 0.1, s.pos[2] + dist * 0.78);
     camera.lookAt(s.pos[0], centre, s.pos[2]);
 
-    const feet = nozzle - 0.1;
-    out.h.textContent = Math.max(0, feet).toFixed(1);
+    out.h.textContent = Math.max(0, s.feet).toFixed(1);
     out.v.textContent = (after > 0 ? 0 : Math.max(0, -s.vel[1])).toFixed(1);
-    const tilt = (up.angleTo(tmp.set(0, 1, 0).applyQuaternion(s.quat)) * 180) / Math.PI;
-    out.tilt.textContent = tilt.toFixed(1);
+    out.tilt.textContent = s.tilt.toFixed(1);
 
     // Each section's text eases in as the rocket reaches it.
     const vh = window.innerHeight;
@@ -210,4 +228,210 @@ async function startDescent() {
   resize();
 }
 
-startDescent();
+/* ---------- The viewer: PID and the AI pilot on the same landing ---------- */
+
+function buildView(kit, el, colour) {
+  const { THREE, OrbitControls } = kit;
+  const canvas = el.querySelector("canvas");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = buildScene(kit, 400);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 600);
+  const rocket = buildRocket(kit);
+  scene.add(rocket.group);
+
+  // Flight path so far, in the pilot's colour.
+  const trailGeo = new THREE.BufferGeometry();
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: colour }));
+  scene.add(trail);
+
+  // Drag to look around; the camera keeps following the rocket and the pad.
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableZoom = false;
+  controls.enablePan = false;
+  controls.maxPolarAngle = Math.PI * 0.49; // never below the ground
+  const HOME = new THREE.Vector3(0.62, 0.35, 0.78).normalize();
+  const dir = new THREE.Vector3();
+  const rp = new THREE.Vector3(), pad = new THREE.Vector3(0, 0.8, 0), target = new THREE.Vector3();
+  camera.position.copy(HOME);
+
+  const out = {
+    h: el.querySelector("[data-ro=height]"), v: el.querySelector("[data-ro=speed]"),
+    tilt: el.querySelector("[data-ro=tilt]"), banner: el.querySelector(".banner"),
+  };
+  let rec = null;
+
+  function load(recording) {
+    rec = { ...sampler(kit, recording), t: recording.t };
+    trailGeo.setAttribute("position", new THREE.Float32BufferAttribute(recording.pos.flat(), 3));
+    const o = recording.outcome;
+    out.banner.textContent = o.landed
+      ? `Landed at ${o.vertical_speed.toFixed(2)} m/s`
+      : `Failed: ${o.reason}`;
+    out.banner.dataset.result = o.landed ? "landed" : "failed";
+  }
+
+  function show(time) {
+    const t = Math.min(time, rec.end);
+    const s = rec.sample(t);
+    const done = time >= rec.end;
+    rocket.pose(s, done ? 0 : 1);
+    let n = 1;
+    while (n < rec.t.length && rec.t[n] <= t) n++;
+    trailGeo.setDrawRange(0, n);
+
+    // Frame the rocket and the pad together, so you can see how each pilot
+    // steers toward the pad; the view closes in as the rocket comes down.
+    rp.set(...s.pos);
+    const span = rp.distanceTo(pad);
+    target.copy(rp).lerp(pad, 0.5);
+    const half = clamp(span * 0.62 + 1.6, 3.2, 28);
+    const dist = half / Math.tan((15 * Math.PI) / 180);
+    dir.subVectors(camera.position, controls.target);
+    if (dir.lengthSq() < 1e-9) dir.copy(HOME);
+    dir.normalize();
+    controls.target.copy(target);
+    camera.position.copy(target).addScaledVector(dir, dist);
+    camera.lookAt(target);
+    scene.fog.near = dist * 0.9; scene.fog.far = dist * 3;
+
+    out.h.textContent = Math.max(0, s.feet).toFixed(1);
+    out.v.textContent = (done ? 0 : Math.max(0, -s.vel[1])).toFixed(1);
+    out.tilt.textContent = s.tilt.toFixed(1);
+    out.banner.hidden = !done;
+    renderer.render(scene, camera);
+  }
+
+  function resetView() { camera.position.copy(controls.target).add(HOME); }
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height;
+    camera.updateProjectionMatrix();
+  }
+
+  return { load, show, resetView, resize, controls, get end() { return rec.end; } };
+}
+
+async function startViewer(kit, index) {
+  const root = $("viewer");
+  const ui = root.querySelector(".viewer-ui");
+  const views = [
+    buildView(kit, ui.querySelector(".view-pid"), 0x2457a6),
+    buildView(kit, ui.querySelector(".view-ai"), 0xb5657e),
+  ];
+  const play = $("v-play"), slider = $("v-time"), clock = $("v-clock");
+  const menu = ui.querySelector(".menu");
+  const speeds = [...ui.querySelectorAll("[data-speed]")];
+
+  let time = 0, end = 1, speed = 1, playing = false, visible = false, loaded = false, last = 0;
+  const cache = new Map();
+
+  function draw() {
+    if (!loaded) return;
+    views.forEach((v) => v.show(time));
+    slider.value = String(Math.round((time / end) * 1000));
+    clock.textContent = `${time.toFixed(1)} s`;
+  }
+
+  let pending = false;
+  function queue() {
+    if (pending || !visible) return;
+    pending = true;
+    requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    pending = false;
+    if (playing) {
+      time = Math.min(end, time + (Math.min(now - last, 100) / 1000) * speed);
+      last = now;
+      if (time >= end) setPlaying(false);
+    }
+    draw();
+    if (playing) queue();
+  }
+  function setPlaying(on) {
+    if (on && time >= end) time = 0;
+    playing = on;
+    last = performance.now();
+    play.textContent = on ? "Pause" : "Play";
+    queue();
+  }
+
+  async function choose(entry) {
+    for (const b of menu.children) b.setAttribute("aria-pressed", String(b.dataset.id === entry.id));
+    if (!cache.has(entry.file)) cache.set(entry.file, getJSON(`data/${entry.file}`));
+    const landing = await cache.get(entry.file);
+    views[0].load(landing.pid);
+    views[1].load(landing.ai);
+    loaded = true;
+    end = Math.max(views[0].end, views[1].end);
+    time = reduceMotion ? end : 0;
+    setPlaying(!reduceMotion);
+  }
+
+  for (const entry of index.landings) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.id = entry.id;
+    b.textContent = entry.label;
+    b.addEventListener("click", () => choose(entry));
+    menu.append(b);
+  }
+
+  play.addEventListener("click", () => setPlaying(!playing));
+  $("v-restart").addEventListener("click", () => { time = 0; setPlaying(true); });
+  $("v-reset").addEventListener("click", () => { views.forEach((v) => v.resetView()); queue(); });
+  slider.addEventListener("input", () => {
+    time = (Number(slider.value) / 1000) * end;
+    setPlaying(false);
+  });
+  for (const b of speeds) {
+    b.addEventListener("click", () => {
+      speed = Number(b.dataset.speed);
+      speeds.forEach((s) => s.setAttribute("aria-pressed", String(s === b)));
+    });
+  }
+  views.forEach((v) => v.controls.addEventListener("change", queue));
+
+  // Keyboard, while focus is inside the viewer: Space plays or pauses (except on
+  // a button, which Space already presses), R restarts, arrows step 0.5 s.
+  ui.addEventListener("keydown", (e) => {
+    const onControl = e.target.closest("button, input");
+    if (e.key === " " && !onControl) { e.preventDefault(); setPlaying(!playing); }
+    else if (e.key === "r" || e.key === "R") { time = 0; setPlaying(true); }
+    else if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && e.target !== slider) {
+      e.preventDefault();
+      time = clamp(time + (e.key === "ArrowRight" ? 0.5 : -0.5), 0, end);
+      setPlaying(false);
+    }
+  });
+
+  ui.hidden = false;
+  root.classList.add("viewer-ready");
+  const resizeAll = () => { views.forEach((v) => v.resize()); queue(); };
+  new ResizeObserver(resizeAll).observe(ui);
+
+  // Start when the viewer comes into view; pause when it leaves.
+  let started = false;
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    if (!visible) { if (playing) setPlaying(false); return; }
+    if (!started) { started = true; choose(index.landings[0]); } else queue();
+  }, { threshold: 0.2 }).observe(ui);
+}
+
+async function start() {
+  if (!webglAvailable()) return; // no 3D: the page keeps its plain layout and GIFs
+  let kit, index;
+  try {
+    [kit, index] = await Promise.all([loadKit(), getJSON("data/landings.json")]);
+  } catch { return; } // the 3D library or data couldn't load: same plain layout
+  startDescent(kit, index.descent).catch(() => {});
+  startViewer(kit, index).catch(() => {});
+}
+
+start();

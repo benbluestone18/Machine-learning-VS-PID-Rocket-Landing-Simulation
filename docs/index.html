@@ -100,6 +100,49 @@
             </figure>
             <p class="note">These are recordings of the same landing. The interactive 3D view needs a browser with WebGL.</p>
           </div>
+          <div class="viewer-ui" hidden>
+            <div class="menu" role="group" aria-label="Choose a landing"></div>
+            <div class="views">
+            <figure class="view view-pid">
+              <figcaption><span class="key key-pid"></span>PID controller</figcaption>
+              <div class="view-box">
+                <canvas tabindex="0" aria-label="3D view of the PID controller's landing. Drag to look around."></canvas>
+                <p class="banner" role="status" hidden></p>
+              </div>
+              <dl class="view-readout">
+                <div><dt>Height</dt><dd><b data-ro="height">0.0</b> m</dd></div>
+                <div><dt>Falling</dt><dd><b data-ro="speed">0.0</b> m/s</dd></div>
+                <div><dt>Tilt</dt><dd><b data-ro="tilt">0.0</b>&deg;</dd></div>
+              </dl>
+            </figure>
+            <figure class="view view-ai">
+              <figcaption><span class="key key-ai"></span>AI pilot (30% hard practice)</figcaption>
+              <div class="view-box">
+                <canvas tabindex="0" aria-label="3D view of the AI pilot's landing. Drag to look around."></canvas>
+                <p class="banner" role="status" hidden></p>
+              </div>
+              <dl class="view-readout">
+                <div><dt>Height</dt><dd><b data-ro="height">0.0</b> m</dd></div>
+                <div><dt>Falling</dt><dd><b data-ro="speed">0.0</b> m/s</dd></div>
+                <div><dt>Tilt</dt><dd><b data-ro="tilt">0.0</b>&deg;</dd></div>
+              </dl>
+            </figure>
+            </div>
+            <div class="controls">
+              <button type="button" id="v-play">Play</button>
+              <button type="button" id="v-restart">Restart</button>
+              <label class="timeline"><span class="visually-hidden">Time in the landing</span>
+                <input type="range" id="v-time" min="0" max="1000" value="0"></label>
+              <output id="v-clock" for="v-time">0.0 s</output>
+              <div class="speeds" role="group" aria-label="Playback speed">
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+              </div>
+              <button type="button" id="v-reset">Reset view</button>
+            </div>
+            <p class="note">Drag a view to look around. Keyboard: Space plays or pauses, R restarts, the arrow keys step half a second. Each result is the one the Python simulation recorded.</p>
+          </div>
         </div>
       </div>
     </section>
