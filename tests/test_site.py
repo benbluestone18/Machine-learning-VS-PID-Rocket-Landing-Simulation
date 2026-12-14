@@ -7,9 +7,9 @@ SITE_NAMES = {"PID": "PID 3D", "AI, standard practice": "ML 3D, standard practic
               "AI, 30% hard practice": "ML 3D, 30% hard practice"}
 
 
-def published_rows():
+def published_rows(name="comparison3d.md"):
     rows = {}
-    for line in (ROOT / "results" / "comparison3d.md").read_text().splitlines():
+    for line in (ROOT / "results" / name).read_text().splitlines():
         cells = [c.strip() for c in line.strip("|").split("|")]
         if len(cells) == 7 and cells[0] in ("standard", "hard"):
             landed = re.search(r"\((\d+/\d+)\)", cells[2]).group(1).replace("/", " / ")
@@ -18,8 +18,13 @@ def published_rows():
     return rows
 
 
-def site_rows():
+def site_panels():
+    """Each results tab on the page, keyed by the results file it claims to show."""
     html = (ROOT / "docs" / "index.html").read_text()
+    return dict(re.findall(r'data-results="results/([^"]+)">(.*?)</table>', html, re.S))
+
+
+def site_rows(html):
     rows = {}
     for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", html, re.S):
         cells = [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tr)]
@@ -28,10 +33,13 @@ def site_rows():
     return rows
 
 
-def test_site_table_matches_published_results():
-    published = published_rows()
-    assert len(published) == 6
-    assert site_rows() == published
+def test_site_tables_match_published_results():
+    panels = site_panels()
+    assert sorted(panels) == ["comparison3d.md", "comparison3d_seed1.md"]
+    for name, html in panels.items():
+        published = published_rows(name)
+        assert len(published) == 6, name
+        assert site_rows(html) == published, name
 
 
 def test_viewer_landings_match_published_results():

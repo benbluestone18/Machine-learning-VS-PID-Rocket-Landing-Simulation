@@ -150,9 +150,13 @@
     <section class="results wrap" id="results" aria-labelledby="results-h">
       <h2 id="results-h">200 landings each, judged by the same rules</h2>
       <p>A landing counts only if the rocket touches down slower than 2&nbsp;m/s, slides less than 1&nbsp;m/s sideways, tilts less than 5° and stops within 2&nbsp;m of the pad centre.</p>
-      <div class="table-scroll">
+      <div class="run-tabs" role="tablist" aria-label="Training run" hidden>
+        <button type="button" role="tab" id="tab-run-1" aria-controls="run-1" aria-selected="true">Training run 1</button>
+        <button type="button" role="tab" id="tab-run-2" aria-controls="run-2" aria-selected="false" tabindex="-1">Training run 2</button>
+      </div>
+      <div class="table-scroll" role="tabpanel" id="run-1" aria-labelledby="tab-run-1" tabindex="0" data-results="results/comparison3d.md">
         <table>
-          <caption>3D results: every controller flew the same 200 seeded landings per tier, with wind, gusts, sensor noise and engine thrust error.</caption>
+          <caption><span>Training run 1: every controller flew the same 200 seeded landings per tier, with wind, gusts, sensor noise and engine thrust error.</span></caption>
           <thead>
             <tr><th scope="col">Tier</th><th scope="col">Controller</th><th scope="col" class="num">Landed</th><th scope="col" class="num">Touchdown speed (m/s)</th><th scope="col" class="num">Miss distance (m)</th><th scope="col" class="num">Fuel used (kg)</th></tr>
           </thead>
@@ -166,7 +170,23 @@
           </tbody>
         </table>
       </div>
-      <p>The PID controller landed all 200 standard landings and 149 of 200 hard ones. The AI pilot that practised on some hard landings came close on hard landings, 141 of 200, used less fuel, and touched down harder.</p>
+      <div class="table-scroll" role="tabpanel" id="run-2" aria-labelledby="tab-run-2" tabindex="0" data-results="results/comparison3d_seed1.md">
+        <table>
+          <caption><span>Training run 2: both AI pilots trained again from scratch with a different random seed, then flew the same 200 landings per tier. PID isn&rsquo;t trained, so its rows are the same in both runs.</span></caption>
+          <thead>
+            <tr><th scope="col">Tier</th><th scope="col">Controller</th><th scope="col" class="num">Landed</th><th scope="col" class="num">Touchdown speed (m/s)</th><th scope="col" class="num">Miss distance (m)</th><th scope="col" class="num">Fuel used (kg)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Standard</td><td class="c-pid">PID</td><td class="num">200 / 200</td><td class="num">0.63</td><td class="num">0.46</td><td class="num">0.68</td></tr>
+            <tr><td>Standard</td><td class="c-ai">AI, standard practice</td><td class="num">197 / 200</td><td class="num">1.07</td><td class="num">0.56</td><td class="num">0.55</td></tr>
+            <tr><td>Standard</td><td class="c-ai">AI, 30% hard practice</td><td class="num">200 / 200</td><td class="num">1.33</td><td class="num">0.46</td><td class="num">0.54</td></tr>
+            <tr class="tier-start"><td>Hard</td><td class="c-pid">PID</td><td class="num">149 / 200</td><td class="num">0.69</td><td class="num">1.00</td><td class="num">0.80</td></tr>
+            <tr><td>Hard</td><td class="c-ai">AI, standard practice</td><td class="num">120 / 200</td><td class="num">1.06</td><td class="num">1.91</td><td class="num">0.65</td></tr>
+            <tr><td>Hard</td><td class="c-ai">AI, 30% hard practice</td><td class="num">138 / 200</td><td class="num">1.32</td><td class="num">1.34</td><td class="num">0.62</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The PID controller landed all 200 standard landings and 149 of 200 hard ones. The AI pilot that practised on some hard landings came close on hard landings, 141 of 200 in the first run and 138 in the second, used less fuel, and touched down harder. In both runs, practising on hard landings beat standard practice on hard landings: 141 against 112, then 138 against 120.</p>
       <a class="button" href="https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation/blob/main/docs/report.md" target="_blank" rel="noopener">Read the full report</a>
     </section>
 

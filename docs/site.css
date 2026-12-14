@@ -229,6 +229,22 @@ th { font-size: var(--t-small); color: var(--slate); font-weight: 600; vertical-
 .c-ai { color: var(--ai-text); font-weight: 600; }
 .tier-start td { border-top: 2px solid var(--slate); }
 
+/* Training-run tabs above the results table (site.js turns them on). */
+.run-tabs { display: flex; gap: var(--s1); margin-top: var(--s5); }
+.run-tabs + .table-scroll { margin-top: var(--s3); }
+.run-tabs button {
+  font: inherit; font-size: var(--t-small); font-weight: 600;
+  color: var(--graphite); background: var(--white);
+  border: 1px solid #C3CAD0; border-radius: 8px;
+  padding: var(--s2) var(--s3); cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+.run-tabs button:hover { border-color: var(--slate); }
+.run-tabs button[aria-selected="true"] { background: var(--graphite); border-color: var(--graphite); color: var(--white); }
+.run-tabs[hidden], .table-scroll[hidden] { display: none; }
+/* Keep each table's caption inside the screen while the table scrolls sideways. */
+caption span { display: block; max-width: calc(100vw - 2 * var(--s4)); position: sticky; left: 0; }
+
 /* What I learned: the part Ben wrote gets room. */
 .learned { padding-top: var(--s8); padding-bottom: var(--section-space); }
 .learned h2 { font-size: var(--t-h2-big); max-width: 18em; }

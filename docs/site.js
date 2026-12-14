@@ -425,6 +425,33 @@ async function startViewer(kit, index) {
   }, { threshold: 0.2 }).observe(ui);
 }
 
+// Results table: tabs switch between the two training runs. Without JavaScript
+// both tables simply show one under the other.
+function startRunTabs() {
+  const list = document.querySelector(".run-tabs");
+  if (!list) return;
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  function select(tab, focus) {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute("aria-controls")).hidden = !on;
+    }
+    if (focus) tab.focus();
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => select(tab, false));
+    tab.addEventListener("keydown", (e) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (step) { e.preventDefault(); select(tabs[(i + step + tabs.length) % tabs.length], true); }
+    });
+  });
+  list.hidden = false;
+  select(tabs[0], false);
+}
+startRunTabs();
+
 async function start() {
   if (!webglAvailable()) return; // no 3D: the page keeps its plain layout and GIFs
   let kit, index;
