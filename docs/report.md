@@ -268,14 +268,103 @@ success also varies by about ±5 percentage points between seed sets (the origin
 PID scored 80.5% on seeds 10000+ and 75.0% on seeds 20000+), so differences
 smaller than that are not meaningful.
 
-## 8. Limitations
+## 8. The 3D version
 
-- The model is 2D, with one gimbal axis. A 3D model would need full 3D rotation
-  (quaternions) and could not control roll with a single gimbaled engine.
+### 8.1 What changed
+
+- **State.** 14 numbers: position and velocity in three directions, orientation
+  as a quaternion, three body rotation rates, and fuel. Integrated with RK4 at
+  100 Hz, as in 2D. Quaternions avoid the gimbal-lock problem of angle-based
+  orientation.
+- **Engine.** Two gimbal hinges, each limited to the same angle and speed as the
+  2D engine. The thrust direction combines both hinge angles.
+- **Vehicle.** The Fusion script now also exports roll inertia
+  (0.162 kg·m², about 11 times smaller than pitch inertia). Touchdown is
+  judged on all four legs.
+- **Roll.** One gimbaled engine cannot create roll torque, so roll is not
+  controlled. Spinning does not count as tipping over.
+- **Scenarios.** Same ranges as 2D for each quantity, but every sideways value
+  (start offset, drift, tilt, wind) gets a random direction.
+
+### 8.2 Controllers
+
+- **PID.** The 2D height loop is reused. The sideways and tilt loops run once
+  for each horizontal axis, each driving one gimbal hinge.
+- **PPO.** 18 observations and 3 actions (throttle and two gimbal angles), the
+  same network size (64×64), settings and 3 million training steps as 2D.
+  Training ran on GitHub Actions. Two practice mixes were compared:
+  standard landings only (as in 2D), and 30% hard landings.
+
+### 8.3 Results
+
+200 scenarios per tier, all controllers on the same seeds
+(`results/comparison3d.md`, training seed 0):
+
+| Tier | Controller | Success | Touchdown speed, mean / 95th percentile | Miss distance, mean | Fuel per landing | Main failures |
+|---|---|---|---|---|---|---|
+| Standard | PID | 100.0% (200/200) | 0.63 / 0.68 m/s | 0.46 m | 0.68 kg | none |
+| Standard | ML, standard practice | 98.0% (196/200) | 1.21 / 1.42 m/s | 0.65 m | 0.52 kg | missed the pad (2), too fast sideways (2) |
+| Standard | ML, 30% hard practice | 100.0% (200/200) | 1.11 / 1.28 m/s | 0.65 m | 0.58 kg | none |
+| Hard | PID | 74.5% (149/200) | 0.69 / 0.96 m/s | 1.00 m | 0.80 kg | tipped over (39), too fast sideways (11) |
+| Hard | ML, standard practice | 56.0% (112/200) | 1.17 / 1.65 m/s | 2.02 m | 0.61 kg | missed the pad (40), tipped over (27) |
+| Hard | ML, 30% hard practice | 70.5% (141/200) | 1.08 / 1.48 m/s | 1.55 m | 0.67 kg | tipped over (35), too fast sideways (11) |
+
+A second, independent training run (seed 1) used the same settings and a
+different random seed. The PID rows were identical, as they must be. The ML
+rows (full table: `results/comparison3d_seed1.md`):
+
+| Tier | Controller | Success | Touchdown speed (mean / 95th pct) | Miss distance | Fuel | Main failures |
+|---|---|---|---|---|---|---|
+| Standard | ML, standard practice | 98.5% (197/200) | 1.07 / 1.32 m/s | 0.56 m | 0.55 kg | missed the pad (3) |
+| Standard | ML, 30% hard practice | 100.0% (200/200) | 1.33 / 1.56 m/s | 0.46 m | 0.54 kg | none |
+| Hard | ML, standard practice | 60.0% (120/200) | 1.06 / 1.63 m/s | 1.91 m | 0.65 kg | tipped over (35), missed the pad (30) |
+| Hard | ML, 30% hard practice | 69.0% (138/200) | 1.32 / 1.84 m/s | 1.34 m | 0.62 kg | tipped over (33), lost control (12) |
+
+### 8.4 Findings
+
+1. *3D costs PID some robustness.* Hard-tier success drops from 80.5% (2D) to
+   74.5%, with tipping over as the main failure. The scenarios are not
+   identical to 2D, so this is an approximate comparison.
+2. *Practice data mattered more than anything else we changed.* The ML
+   controller trained only on standard landings missed the pad 40 times on the
+   hard tier: it had never practised covering the larger distances hard
+   scenarios start from. Adding 30% hard practice raised hard-tier success from
+   56.0% to 70.5% without losing any standard landings. With both models flying
+   the same 200 landings, a 14.5-point gap is far larger than test noise.
+   The seed 1 run agrees in direction with a smaller gap: 60.0% to 69.0%
+   (9 points, about 2 standard errors on its own). Across both runs, hard
+   practice landed 279 of 400 hard landings against 232 of 400, about 3.5
+   standard errors apart. That figure treats the runs as separate samples,
+   although they flew the same 200 scenarios, so it is a rough guide rather
+   than a formal test. Touchdown speed did not follow a consistent pattern
+   between the two models (softer for hard practice in seed 0, harder in
+   seed 1), so no claim is made about it.
+3. *The fuel-versus-softness trade-off is consistent.* As in 2D, every ML
+   model in both runs used less fuel than PID on the hard tier (16% to 24%
+   less) and touched down harder (1.5 to 1.9 times PID's speed), because their
+   reward charges for fuel.
+
+**Caveats.** The practice-mix finding rests on two training runs per
+setup. The 30% hard-practice model is not like-for-like with the 2D ML
+controller, which never practised hard landings. The standard-practice 3D model
+is the like-for-like one.
+
+## 9. Limitations
+
+- Roll is not controlled in 3D: a single gimbaled engine cannot create roll
+  torque, and nothing in the simulation makes the rocket spin.
 - Unmodeled effects include propellant slosh, engine start-up transients,
   landing-leg compliance and ground effect.
-- Each RL result comes from a single training run. RL performance varies between
-  runs, so several seeds would be needed to report a reliable average.
+- Each 2D RL result comes from a single training run, and each 3D result from
+  two. RL performance varies between runs, so more seeds would be
+  needed to report a reliable average.
+- The PID results are identical on every computer, but the neural network's
+  arithmetic differs very slightly between processors, and over a full flight
+  that can change the result of a close landing. Re-running the published 3D ML
+  models on a different computer changed 7 of the 200 hard-tier results for the
+  30% hard-practice model (141 vs 144 landed) and 3 for the standard-practice
+  model (112 vs 115). Standard-tier results did not change. The published
+  numbers are the ones produced on GitHub's servers by the training workflow.
 - The landability check only looks at vertical stopping distance. It does not
   prove that sideways corrections are possible, so it can only rule scenarios out,
   never prove they are easy.

@@ -6,7 +6,8 @@ A simulated rocket that lands itself upright on a pad by steering its engine.
 The vehicle is designed in Autodesk Fusion, and its mass properties drive a
 physics simulation. Two flight controllers, a classical **PID controller** and a
 **reinforcement-learning (RL) agent**, are tested on the same 400 randomized
-landings with wind, sensor noise and engine error.
+landings with wind, sensor noise and engine error. The simulation was then
+upgraded to full 3D with both gimbal axes; see [The 3D version](#the-3d-version).
 
 <p align="center">
   <img src="results/ml_landing.gif" alt="The ML controller landing the rocket" width="640">
@@ -38,6 +39,49 @@ landings with wind, sensor noise and engine error.
 <p align="center">
   <img src="results/comparison.png" alt="Success rates and touchdown speeds" width="800">
 </p>
+
+## The 3D version
+
+The simulation was then upgraded to full 3D. The rocket can drift and tilt in
+any direction, its orientation is tracked with quaternions, and the engine
+gimbals on both axes of the Fusion design. The 3D PID runs its sideways and tilt
+loops once for each horizontal direction. The 3D ML controllers were trained on
+GitHub's servers with a reproducible workflow
+([`train3d.yml`](.github/workflows/train3d.yml)), and every controller flew the
+same 200 landings per tier.
+
+<p align="center">
+  <img src="results/pid3d_landing.gif" alt="The 3D PID controller landing the rocket" width="49%">
+  <img src="results/ml_mixed3d_landing.gif" alt="The 3D ML controller landing the same scenario" width="49%">
+</p>
+
+| Difficulty | Controller | Landings that succeeded | Touchdown speed (mean) | Fuel per landing |
+|---|---|---|---|---|
+| Standard | PID | **100%** (200/200) | **0.63 m/s** | 0.68 kg |
+| Standard | ML, standard practice | 98.0% (196/200) | 1.21 m/s | **0.52 kg** |
+| Standard | ML, 30% hard practice | **100%** (200/200) | 1.11 m/s | 0.58 kg |
+| Hard | PID | **74.5%** (149/200) | **0.69 m/s** | 0.80 kg |
+| Hard | ML, standard practice | 56.0% (112/200) | 1.17 m/s | **0.61 kg** |
+| Hard | ML, 30% hard practice | 70.5% (141/200) | 1.08 m/s | 0.67 kg |
+
+- **3D is harder for both controllers.** PID still lands every standard
+  landing, but its hard-tier success falls from 80.5% in 2D to 74.5%, mostly
+  from tipping over (39 of its 51 failures), because it now has to correct tilt
+  in two directions at once. The 3D scenarios use the same limits as 2D but are
+  not identical, so this is a rough comparison.
+- **Practising on hard landings helped the ML controller.** Trained like the 2D
+  version, on standard landings only, it landed 56% of hard landings, and missing
+  the pad was its main failure (40 times). With 30% of its practice on hard
+  landings, it landed 70.5% of them, and still all of the standard ones.
+  A second, independent training run (seed 1) showed the same pattern with a
+  smaller gap: 60.0% vs. 69.0% on hard landings, again with no standard
+  landings lost.
+- **PID and the best ML controller are now close.** On the hard tier, 74.5% vs.
+  70.5% (69.0% in the second run) is within normal variation. The trade-off
+  from 2D also holds in 3D: in both runs every ML model used less fuel than PID
+  on hard landings but touched down harder, about 1.5 to 1.9 times PID's speed.
+
+Full results: [`results/comparison3d.md`](results/comparison3d.md) (the table above, training seed 0) and [`results/comparison3d_seed1.md`](results/comparison3d_seed1.md) (the second training run).
 
 ## How it works
 
@@ -193,7 +237,14 @@ retrain needs to be tested again across the full range of conditions.
 │   ├── pid_controller.py      cascaded PID controller
 │   ├── env.py                 Gymnasium environment and reward for RL
 │   ├── live_view.py           live window for watching training
-│   └── visualize.py           plots and animations
+│   ├── visualize.py           plots and animations
+│   ├── rotation3d.py          quaternion maths for 3D orientation
+│   ├── physics3d.py           3D rigid-body dynamics with a two-axis gimbal
+│   ├── pid3d.py               3D PID controller
+│   ├── scenarios3d.py         random 3D starts and disturbances
+│   ├── flight3d.py            runs one 3D landing, judges the touchdown
+│   ├── env3d.py               3D environment and reward for RL
+│   └── visualize3d.py         3D animations
 ├── scripts/                   command-line entry points (see below)
 ├── tests/                     automated tests (pytest)
 ├── models/                    trained ML controllers
@@ -223,25 +274,33 @@ python -m pytest -q                # run the tests
 | `python scripts/make_progress_gif.py` | GIF of the same landing at several training stages |
 | `python scripts/tune_pid_profile.py` | retune PID for fuel or soft landings (tuning seeds only) |
 | `python scripts/priority_experiment.py` | the priority experiment on fresh scenarios |
+| `python scripts/evaluate3d.py` | the 3D comparison (PID plus any trained 3D models in `models/`) |
+| `python scripts/run_landing3d.py --controller ml-mixed` | fly one 3D landing and save a GIF |
+| `python scripts/train_rl3d.py --hard-fraction 0.3` | train a 3D ML controller (slow; the GitHub workflow does this) |
 
 ## Limitations and next steps
 
-- **2D only.** The rocket moves in a vertical plane and uses one of its two
-  gimbal axes. A 3D version would use both axes, but it could not control roll
-  (spinning around its long axis), since a single gimbaled engine cannot create
-  that torque. Real rockets use small side thrusters for this.
+- **Roll is not controlled.** In 3D, a single gimbaled engine cannot create
+  the torque needed to stop the rocket spinning around its long axis. Nothing in
+  the simulation makes it spin, but a real rocket would need small side
+  thrusters for this.
 - **Simulation only.** The model leaves out effects like fuel sloshing, engine
   start-up delay and leg bounce, so the results show how the controllers compare
   rather than how a real vehicle would perform.
-- **One trained model.** RL results vary between training runs. A stronger study
-  would train several agents with different random seeds and report the spread.
+- **Few training runs.** RL results vary between training runs. Each 2D ML
+  result comes from one run, and each 3D ML result from two runs. A
+  stronger study would train more and report the spread.
+- **ML results vary slightly between computers.** The PID gives identical
+  results everywhere, but tiny differences in how processors do the neural
+  network's arithmetic can change a close landing. Re-running the 3D ML models
+  on another computer changed up to 7 of 200 hard-tier results (about ±1.5%).
 - **The two controllers fail on different scenarios.** On the hard tier, 38
   landings were saved by only one of the two controllers, which suggests a
   combined approach could beat both.
 
 ## Tools used
 
-The code and calculation's assisted by Claude(Anthropic AI)
+The code and calculations were written with the help of Claude (Anthropic's AI).
 Tools: Python, NumPy, Matplotlib, Gymnasium, Stable-Baselines3 (PyTorch),
 pytest and Autodesk Fusion.
 
@@ -249,7 +308,7 @@ pytest and Autodesk Fusion.
 
 Throughout this project, I learned how a testing environment for AI to train and be tested in is built, and how to write reward functions for PPO that guide the AI toward a successful mission. I also learned how machine learning compares to traditional feedback control.
 I was surprised by how the AI reacted to some of the reward functions I tested. For example, it chose hovering as a "safer" option than landing. Instead of doing what I expected based on the objective, the AI decided it was better to purposely "fail" the test, because that resulted in a better score. This showed me how differently machines can approach a problem than humans do, and it makes me wonder what else AI will learn to cut corners on when given larger tasks and more autonomy in the world we live in. I also found that, unlike with PID, it is hard to tell why a machine learning controller takes certain actions, which leaves us guessing at its reasons instead of having a definite answer. This connects back to the problem of alignment as machines get smarter.
-This project also challenged my original hypothesis that machine learning would be more able to adapt, because it can find its own path based on the reward function. When I changed the priority to soft landings, the retuned PID controller gave similar or better results and took minutes instead of a full retraining, while the AI's success on hard landings dropped from 74% to 52.5%. I think this matters because, while everyone rushes to build AI that uses large amounts of energy, there may be more efficient methods for problems we already understand well. I still believe AI will be far ahead on complex tasks where humans only know the final objective and the machine has to figure out the path. That is where AI is able to shine, and where compute power should be focused, rather than on areas where we already understand the path in the middle
+This project also challenged my original hypothesis that machine learning would be more able to adapt, because it can find its own path based on the reward function. When I changed the priority to soft landings, the retuned PID controller gave similar or better results and took minutes instead of a full retraining, while the AI's success on hard landings dropped from 74% to 52.5%. I think this matters because, while everyone rushes to build AI that uses large amounts of energy, there may be more efficient methods for problems we already understand well. I still believe AI will be far ahead on complex tasks where humans only know the final objective and the machine has to figure out the path. That is where AI is able to shine, and where compute power should be focused, rather than on areas where we already understand the path in the middle.
 
 ## License
 
