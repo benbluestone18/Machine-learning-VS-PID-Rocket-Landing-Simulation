@@ -117,8 +117,8 @@ To make the problem realistic rather than ideal:
   The controllers are not told the true values.
 
 A landing **succeeds** only if, at touchdown, the rocket is falling slower than
-2 m/s, moving sideways slower than 1 m/s, tilted less than 5°, and within 2 m of
-the pad center. All limits are defined in one place,
+2 m/s, moving sideways slower than 1 m/s, tilted less than 5°, rotating slower
+than 10°/s, and within 2 m of the pad center. All limits are defined in one place,
 [`rocket_sim/landing.py`](rocket_sim/landing.py).
 
 ### 3. Controller A: cascaded PID
