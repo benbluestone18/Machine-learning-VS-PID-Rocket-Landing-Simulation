@@ -1,6 +1,8 @@
-# Self-Landing Rocket: Thrust Vector Control with PID and Reinforcement Learning
+# Self-Landing Rocket: Thrust Vector Control with PID and Reinforcement Learning, in 2D and 3D
 
 [![tests](https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation/actions/workflows/tests.yml/badge.svg)](https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation/actions/workflows/tests.yml)
+
+**Project website:** [watch PID and the AI pilot land the same rocket in 3D](https://benbluestone18.github.io/Machine-learning-VS-PID-Rocket-Landing-Simulation/), side by side, on real recorded landings.
 
 A simulated rocket that lands itself upright on a pad by steering its engine.
 The vehicle is designed in Autodesk Fusion, and its mass properties drive a
