@@ -150,7 +150,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 /* The hero stops short of the fold so the next section's heading peeks in at
    the bottom of the first screen: a sign there is more below. */
 .has-3d .hero { min-height: calc(100vh - var(--bar-h) - 7rem); padding-top: 0; padding-bottom: 0; }
-.has-3d #question { justify-content: flex-start; padding-top: var(--s3); }
+.has-3d #question { min-height: 0; justify-content: flex-start; padding-top: var(--s3); padding-bottom: 0; }
 .has-3d .stage {
   display: block;
   position: sticky; top: var(--bar-h);
@@ -194,7 +194,33 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .viewer-ui button:hover { border-color: var(--slate); }
 .viewer-ui button[aria-pressed="true"] { background: var(--graphite); border-color: var(--graphite); color: var(--white); }
-.menu { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s4); }
+/* Segmented bars (landing menu, playback speed, training-run tabs): one frosted
+   glass strip with the choices inside it; the chosen one is lifted out in white. */
+.menu, .speeds, .run-tabs {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 5px;
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px rgba(27, 38, 51, 0.08);
+}
+.speeds, .run-tabs { display: inline-grid; border-radius: 13px; }
+.viewer-ui .menu button, .viewer-ui .speeds button, .run-tabs button {
+  font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--graphite);
+  background: transparent; border: 0; border-radius: 11px; cursor: pointer;
+  padding: var(--s2) var(--s3);
+  transition: background-color 140ms ease-out, box-shadow 140ms ease-out;
+}
+.speeds button, .run-tabs button { border-radius: 9px; }
+.viewer-ui .menu button:hover, .viewer-ui .speeds button:hover, .run-tabs button:hover { background: rgba(255, 255, 255, 0.6); }
+.viewer-ui .menu button[aria-pressed="true"], .viewer-ui .speeds button[aria-pressed="true"],
+.run-tabs button[aria-selected="true"] {
+  background: var(--white); color: var(--graphite);
+  box-shadow: 0 1px 2px rgba(27, 38, 51, 0.12), 0 6px 16px rgba(27, 38, 51, 0.10);
+}
+.menu { margin-bottom: var(--s5); }
+.viewer-ui .menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: var(--s2) var(--s3) 10px; }
+.menu .m-tier { font-size: 0.72rem; font-weight: 600; color: var(--slate); }
+.menu .m-out { line-height: 1.3; }
 .views { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
 .view { margin: 0; }
 .view figcaption { font-weight: 600; display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
@@ -216,7 +242,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .timeline { flex: 1 1 200px; display: flex; }
 .timeline input { width: 100%; accent-color: var(--graphite); }
 #v-clock { min-width: 4em; font-size: var(--t-small); color: var(--slate); }
-.speeds { display: flex; gap: var(--s1); }
 .viewer-ui .note { margin-top: var(--s3); color: var(--slate); font-size: var(--t-small); }
 .key-pid { background: var(--pid); }
 .key-ai { background: var(--ai); }
@@ -234,17 +259,8 @@ th { font-size: var(--t-small); color: var(--slate); font-weight: 600; vertical-
 .tier-start td { border-top: 2px solid var(--slate); }
 
 /* Training-run tabs above the results table (site.js turns them on). */
-.run-tabs { display: flex; gap: var(--s1); margin-top: var(--s5); }
+.run-tabs { margin-top: var(--s5); }
 .run-tabs + .table-scroll { margin-top: var(--s3); }
-.run-tabs button {
-  font: inherit; font-size: var(--t-small); font-weight: 600;
-  color: var(--graphite); background: var(--white);
-  border: 1px solid #C3CAD0; border-radius: 8px;
-  padding: var(--s2) var(--s3); cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out;
-}
-.run-tabs button:hover { border-color: var(--slate); }
-.run-tabs button[aria-selected="true"] { background: var(--graphite); border-color: var(--graphite); color: var(--white); }
 .run-tabs[hidden], .table-scroll[hidden] { display: none; }
 /* Keep each table's caption inside the screen while the table scrolls sideways. */
 caption span { display: block; max-width: calc(100vw - 2 * var(--s4)); position: sticky; left: 0; }
@@ -270,8 +286,8 @@ caption span { display: block; max-width: calc(100vw - 2 * var(--s4)); position:
   .fallback { grid-template-columns: 1fr; }
   .views { grid-template-columns: 1fr; gap: var(--s3); }
   .view-box { height: max(200px, 28vh); }
-  .menu { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--s2); }
-  .menu button { flex: none; }
+  .menu { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .viewer-ui .menu button { flex: 0 0 150px; }
   .topbar nav { gap: var(--s3); }
   .topbar-name { display: none; }
   .has-3d .story { display: flex; flex-direction: column; }

@@ -72,6 +72,48 @@ function buildScene({ THREE }, groundRadius) {
   return scene;
 }
 
+// Scenery for the side-by-side viewer: trees around the pad and clouds at
+// altitude, so height and drift read at a glance. Sizes are real metres (the
+// rocket is 1.68 m tall). Positions come from a fixed seed, so every visit sees
+// the same landscape, and nothing is placed between the default camera and pad.
+function addScenery({ THREE }, scene) {
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const cam = new THREE.Vector2(0.62, 0.78).normalize();
+  const trunk = new THREE.MeshLambertMaterial({ color: 0x8b8176 });
+  const leaves = new THREE.MeshLambertMaterial({ color: 0x7d9283 });
+  for (let n = 0, tries = 0; n < 16 && tries < 400; tries++) {
+    const a = rand() * Math.PI * 2, r = 16 + rand() * 40;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (new THREE.Vector2(x, z).normalize().dot(cam) > -0.2) continue; // only beyond the pad: the view stays open
+    const h = 3 + rand() * 3.5;
+    const tree = new THREE.Group();
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, h * 0.35, 6), trunk);
+    stem.position.y = h * 0.175;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(h * 0.22, h * 0.75, 8), leaves);
+    crown.position.y = h * 0.35 + h * 0.375;
+    tree.add(stem, crown);
+    tree.position.set(x, 0, z);
+    scene.add(tree);
+    n++;
+  }
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+  for (let n = 0; n < 7; n++) {
+    const a = Math.atan2(-cam.y, -cam.x) + (rand() - 0.5) * 2.4; // behind the pad, seen from the camera
+    const r = 45 + rand() * 50;
+    const cloud = new THREE.Group();
+    for (let k = 0; k < 5; k++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.6 + rand() * 1.6, 12, 8), cloudMat);
+      puff.position.set((k - 2) * 2.1 + rand(), rand() * 0.8, rand() * 1.2);
+      puff.scale.y = 0.6;
+      cloud.add(puff);
+    }
+    cloud.position.set(Math.cos(a) * r, 10 + rand() * 30, Math.sin(a) * r);
+    cloud.rotation.y = rand() * Math.PI;
+    scene.add(cloud);
+  }
+}
+
 // The rocket: Fusion's STL is in millimetres with its origin at the nozzle exit.
 // The group sits at the recorded centre of mass, so the mesh is shifted down by
 // the centre of mass's height above the nozzle. The flame points opposite the
@@ -239,6 +281,7 @@ function buildView(kit, el, colour) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = buildScene(kit, 400);
+  addScenery(kit, scene);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 600);
   const rocket = buildRocket(kit);
   scene.add(rocket.group);
@@ -379,7 +422,12 @@ async function startViewer(kit, index) {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.id = entry.id;
-    b.textContent = entry.label;
+    // "Hard: PID lands, AI tipped over" -> a small tier line over the outcome.
+    const [tier, outcome] = entry.label.split(": ");
+    for (const [cls, text] of [["m-tier", tier], ["m-out", outcome ?? ""]]) {
+      const span = document.createElement("span");
+      span.className = cls; span.textContent = text; b.append(span);
+    }
     b.addEventListener("click", () => choose(entry));
     menu.append(b);
   }
