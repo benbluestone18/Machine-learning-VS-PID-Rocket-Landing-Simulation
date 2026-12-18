@@ -147,6 +147,10 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 }
 .has-3d .hero-name { font-size: clamp(3.11rem, 6.4vw, 6.2rem); }
 .has-3d .poster { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+/* The hero stops short of the fold so the next section's heading peeks in at
+   the bottom of the first screen: a sign there is more below. */
+.has-3d .hero { min-height: calc(100vh - 16rem); padding-bottom: var(--s5); }
+.has-3d #question { justify-content: flex-start; padding-top: var(--s6); }
 .has-3d .stage {
   display: block;
   position: sticky; top: var(--bar-h);
@@ -274,7 +278,8 @@ caption span { display: block; max-width: calc(100vw - 2 * var(--s4)); position:
   .has-3d .stage { order: -1; }
   .has-3d .stage { position: sticky; top: var(--bar-h); height: 42vh; z-index: 1; background: var(--concrete); }
   .has-3d .poster { min-height: 70vh; }
-  .has-3d .hero { padding-top: var(--s4); }
+  .has-3d .hero { padding-top: var(--s4); padding-bottom: var(--s5); min-height: 0; }
+  .has-3d #question { padding-top: var(--s4); }
   .has-3d #stage-canvas {
     -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
     mask-image: linear-gradient(to bottom, #000 75%, transparent);

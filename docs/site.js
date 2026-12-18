@@ -200,7 +200,8 @@ async function startDescent(kit, descentFile) {
     // Each section's text eases in as the rocket reaches it.
     const vh = window.innerHeight;
     posters.forEach((el, i) => {
-      const r = el.getBoundingClientRect();
+      // Measured from the heading, so a heading peeking in at the bottom stays readable.
+      const r = el.firstElementChild.getBoundingClientRect();
       const d = Math.abs(r.top + r.height / 2 - vh / 2) / (vh * 0.6);
       const v = reduceMotion || (i === 0 && window.scrollY < 10) ? 1 : 1 - smooth(0.45, 1, d);
       el.style.setProperty("--in", v.toFixed(3));
