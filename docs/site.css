@@ -150,7 +150,9 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 /* The hero stops short of the fold so the next section's heading peeks in at
    the bottom of the first screen: a sign there is more below. */
 .has-3d .hero { min-height: calc(100vh - var(--bar-h) - 7rem); padding-top: 0; padding-bottom: 0; }
-.has-3d #question { min-height: 0; justify-content: flex-start; padding-top: var(--s3); padding-bottom: 0; }
+/* Its heading peeks in under the hero; below its text it leaves the same
+   build-up space as the other story sections (about half a screen). */
+.has-3d #question { min-height: 0; justify-content: flex-start; padding-top: var(--s3); padding-bottom: calc(50vh - 13rem); }
 .has-3d .stage {
   display: block;
   position: sticky; top: var(--bar-h);
