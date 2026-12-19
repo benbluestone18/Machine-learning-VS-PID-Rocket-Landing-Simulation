@@ -318,7 +318,9 @@ pytest and Autodesk Fusion.
 ## What I learned
 
 Throughout this project, I learned how a testing environment for AI to train and be tested in is built, and how to write reward functions for PPO that guide the AI toward a successful mission. I also learned how machine learning compares to traditional feedback control.
+
 I was surprised by how the AI reacted to some of the reward functions I tested. For example, it chose hovering as a "safer" option than landing. Instead of doing what I expected based on the objective, the AI decided it was better to purposely "fail" the test, because that resulted in a better score. This showed me how differently machines can approach a problem than humans do, and it makes me wonder what else AI will learn to cut corners on when given larger tasks and more autonomy in the world we live in. I also found that, unlike with PID, it is hard to tell why a machine learning controller takes certain actions, which leaves us guessing at its reasons instead of having a definite answer. This connects back to the problem of alignment as machines get smarter.
+
 This project also challenged my original hypothesis that machine learning would be more able to adapt, because it can find its own path based on the reward function. When I changed the priority to soft landings, the retuned PID controller gave similar or better results and took minutes instead of a full retraining, while the AI's success on hard landings dropped from 74% to 52.5%. I think this matters because, while everyone rushes to build AI that uses large amounts of energy, there may be more efficient methods for problems we already understand well. I still believe AI will be far ahead on complex tasks where humans only know the final objective and the machine has to figure out the path. That is where AI is able to shine, and where compute power should be focused, rather than on areas where we already understand the path in the middle.
 
 ## License
