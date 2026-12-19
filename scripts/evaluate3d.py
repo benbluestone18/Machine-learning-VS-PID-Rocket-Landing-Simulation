@@ -10,6 +10,8 @@ Writes to results/:
     comparison3d.csv   one row per landing (controller, tier, seed, outcome...)
     comparison3d.md    the summary table used in the README
 
+Then run scripts/plot_results.py to redraw results/comparison3d.png.
+
 The PID is always tested. Each trained 3D model in MODELS that exists is
 tested too, so this works before and after the models are trained.
 """

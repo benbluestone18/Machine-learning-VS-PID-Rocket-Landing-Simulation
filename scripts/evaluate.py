@@ -19,11 +19,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import matplotlib  # noqa: E402
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from rocket_sim.flight import CONTROL_EVERY, PHYSICS_DT, fly  # noqa: E402
@@ -31,7 +28,7 @@ from rocket_sim.landing import LIMITS  # noqa: E402
 from rocket_sim.pid_controller import PIDController  # noqa: E402
 from rocket_sim.scenarios import DIFFICULTY, landable_seeds, make_scenario  # noqa: E402
 from rocket_sim.vehicle import load_vehicle  # noqa: E402
-from rocket_sim.visualize import COLORS  # noqa: E402
+from plot_results import plot_2d  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "results"
@@ -125,47 +122,7 @@ def main():
     (RESULTS / "comparison.md").write_text(table + "\n")
     print("\n" + table)
 
-    # ---- figure
-    tiers = list(DIFFICULTY)
-    names = list(controllers)
-    color_of = {"PID": COLORS["pid"], "ML (PPO)": COLORS["rl"]}
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
-    width = 0.8 / len(names)
-    for i, name in enumerate(names):
-        x = np.arange(len(tiers)) + (i - (len(names) - 1) / 2) * width
-        rates = [stats[(t, name)]["success_rate"] for t in tiers]
-        bars = ax1.bar(x, rates, width, color=color_of[name], label=name)
-        counts = [f"{r:.1f}%\n({round(r * len(seeds[t]) / 100)}/{len(seeds[t])})"
-                  for r, t in zip(rates, tiers)]
-        ax1.bar_label(bars, labels=counts, fontsize=8)
-    ax1.set_xticks(range(len(tiers)), [t.capitalize() for t in tiers])
-    ax1.set_ylim(0, 115)
-    ax1.set_ylabel("landings that succeeded (%)")
-    ax1.set_title("Success rate")
-    ax1.legend()
-
-    data, labels, colors = [], [], []
-    for t in tiers:
-        for name in names:
-            v = [r["vertical_speed"] for r in rows if r["tier"] == t and r["controller"] == name
-                 and r["reason"] not in NO_TOUCHDOWN]
-            data.append(v or [np.nan])
-            labels.append(f"{t}\n{name}")
-            colors.append(color_of[name])
-    box = ax2.boxplot(data, patch_artist=True, showfliers=True)
-    ax2.set_xticks(range(1, len(labels) + 1), labels, fontsize=8)
-    for patch, c in zip(box["boxes"], colors):
-        patch.set_facecolor(c)
-        patch.set_alpha(0.7)
-    ax2.axhline(LIMITS["max_vertical_speed"], color=COLORS["fail"], ls="--", lw=1,
-                label="limit (2 m/s)")
-    ax2.set_ylabel("vertical speed at touchdown (m/s)")
-    ax2.set_title("How hard it touched down")
-    ax2.legend(fontsize=8)
-    for ax in (ax1, ax2):
-        ax.grid(alpha=0.3, axis="y")
-    fig.tight_layout()
-    fig.savefig(RESULTS / "comparison.png", dpi=130)
+    plot_2d()
     print("Saved results/comparison.csv, comparison.md, comparison.png")
 
 
