@@ -96,7 +96,7 @@ def draw(rows, names, colors, short, title, out, second_run=None):
 def plot_2d():
     rows = load(RESULTS / "comparison.csv")
     draw(rows, ["PID", "ML (PPO)"], [COLORS["pid"], COLORS["rl"]], ["PID", "ML"],
-         "2D simulation: PID vs machine learning, 200 landings per difficulty",
+         "PID vs machine learning in the 2D simulation, 200 landings per difficulty",
          RESULTS / "comparison.png")
 
 
@@ -106,8 +106,8 @@ def plot_3d():
     names = ["PID 3D", "ML 3D, standard practice", "ML 3D, 30% hard practice"]
     draw(rows, names, [COLORS["pid"], "#F3CF7F", COLORS["rl"]],
          ["PID", "ML std.\npractice", "ML 30%\nhard"],
-         "3D simulation: PID vs machine learning, 200 landings per difficulty"
-         + ("\n(bars: training run 1, diamonds: training run 2)" if seed1.exists() else ""),
+         "PID vs machine learning in the 3D simulation, 200 landings per difficulty"
+         + ("\n(bars are training run 1, diamonds are training run 2)" if seed1.exists() else ""),
          RESULTS / "comparison3d.png", second_run=load(seed1) if seed1.exists() else None)
 
 
