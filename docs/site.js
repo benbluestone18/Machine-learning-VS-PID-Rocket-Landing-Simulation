@@ -12,13 +12,16 @@ const $ = (id) => document.getElementById(id);
 const topbar = $("topbar");
 new IntersectionObserver(([e]) => topbar.classList.toggle("shown", !e.isIntersecting))
   .observe($("hero"));
+// Sections with no link of their own (the hero and the closing sections)
+// clear the mark, so it never points at a section the reader has left.
 const navLinks = [...topbar.querySelectorAll('nav a[href^="#"]')];
-for (const link of navLinks) {
-  const target = document.querySelector(link.getAttribute("href"));
+const marks = navLinks.map((link) => [document.querySelector(link.getAttribute("href")), link]);
+for (const el of document.querySelectorAll("#hero, #conclusion, #learned")) marks.push([el, null]);
+for (const [target, link] of marks) {
   new IntersectionObserver(([e]) => {
     if (!e.isIntersecting) return;
     navLinks.forEach((a) => a.removeAttribute("aria-current"));
-    link.setAttribute("aria-current", "true");
+    if (link) link.setAttribute("aria-current", "true");
   }, { rootMargin: "-45% 0px -45% 0px" }).observe(target);
 }
 
