@@ -4,12 +4,21 @@
 
 **Project website:** [watch PID and the AI pilot land the same rocket in 3D](https://benbluestone18.github.io/Machine-learning-VS-PID-Rocket-Landing-Simulation/), side by side, on real recorded landings.
 
-A simulated rocket that lands itself upright on a pad by steering its engine.
-The vehicle is designed in Autodesk Fusion, and its mass properties drive a
-physics simulation. Two flight controllers, a classical **PID controller** and a
-**reinforcement-learning (RL) agent**, are tested on the same 400 randomized
-landings with wind, sensor noise and engine error. The simulation was then
-upgraded to full 3D with both gimbal axes; see [The 3D version](#the-3d-version).
+The first time I watched SpaceX land a booster, I started thinking about how
+more people are pushing to bring machine learning and neural networks into their
+work. I wanted to see whether we could trust this technology with machines that
+cost millions of dollars, where a failure could be catastrophic if the rocket
+crashed in the wrong place. To find out, I designed a rocket in Fusion 360 and
+built a physics-based simulation around it. Then I tested two "pilots" head to
+head. One was a PID controller, built from hand-tuned rules that an engineer can
+easily check and change quickly. The other was a neural network that learned by
+trial and error over 3 million practice steps. My results show whether machine
+learning can be trusted here, and whether it is worth the computing power to
+train it instead of using a traditional PID controller.
+
+Both pilots fly the same 400 randomized landings with wind, sensor noise and
+engine error, first in 2D and then in full 3D with both gimbal axes (see
+[The 3D version](#the-3d-version)).
 
 <p align="center">
   <img src="results/ml_landing.gif" alt="The ML controller landing the rocket" width="640">
