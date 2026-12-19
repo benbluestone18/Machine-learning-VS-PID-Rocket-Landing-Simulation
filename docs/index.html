@@ -190,10 +190,10 @@
       <a class="button" href="https://github.com/benbluestone18/Machine-learning-VS-PID-Rocket-Landing-Simulation/blob/main/docs/report.md" target="_blank" rel="noopener">Read the full report</a>
     </section>
 
-    <section class="learned wrap" id="learned" aria-labelledby="learned-h">
-      <h2 id="learned-h">My hypothesis was wrong, and that was the most useful part.</h2>
-      <p>I expected the AI pilot to adapt better, because it finds its own path to whatever goal you give it. When I changed the goal to softer landings in my 2D tests, the retuned PID controller matched or beat it in minutes, while the retrained AI's success on hard landings fell from 74% to 52.5%. The AI also surprised me: at one point it learned to hover until it ran out of fuel, because that scored better than risking a crash. It showed me how literally a machine follows the goal you give it.</p>
-      <p>I still think machine learning will win on problems where humans only know the end goal and not the path. For a problem we already understand well, like this one, a simple controller can be faster, cheaper and easier to trust.</p>
+    <section class="learned wrap" id="conclusion" aria-labelledby="conclusion-h">
+      <h2 id="conclusion-h">Conclusion</h2>
+      <p>After looking through the data, I have come to the conclusion that at this stage, PID controllers are the better choice for tasks where failure is costly. Both pilots landed about equally often, but the PID controller's touchdowns were gentler and more consistent. When I changed its goal, it took minutes to retune and stayed reliable, while the AI took far longer to retrain and lost reliability. I also believe that being able to predict how the controller will behave is a great advantage when the machine costs millions.</p>
+      <p>However, machine learning does have a place in the world we live in. My AI pilot used about 19% less fuel and found its own way to land without being told how. Machine learning excels at tasks where we know the starting point and the end goal but not the path between them.</p>
     </section>
   </main>
 
